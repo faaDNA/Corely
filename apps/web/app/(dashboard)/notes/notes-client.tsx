@@ -6,7 +6,7 @@ import { Plus, Search, Pin, Archive, FileText, Pencil, Trash2 } from "lucide-rea
 import { Button, cn } from "@repo/ui";
 import type { Note } from "@repo/types";
 import { NoteFormModal } from "@/components/notes/note-form-modal";
-import { NoteDetailPanel } from "@/components/notes/note-detail-panel";
+import { DISCARD_MSG, NoteDetailPanel } from "@/components/notes/note-detail-panel";
 import {
   NOTE_CATEGORIES,
   noteCategoryLabel,
@@ -86,7 +86,19 @@ export function NotesClient({
     );
   }, [notes, q, category, showArchived]);
 
-  const selected = visible.find((n) => n.id === selectedId) ?? visible[0];
+  // Catatan yang sedang diedit tetap tampil walau filter/pencarian berubah — draft tidak hilang diam-diam.
+  const [editingNote, setEditingNote] = useState<{ id: string; dirty: boolean } | null>(null);
+  const pinnedByEdit = editingNote ? notes.find((n) => n.id === editingNote.id) : undefined;
+  const selected = pinnedByEdit ?? visible.find((n) => n.id === selectedId) ?? visible[0];
+
+  /** true = boleh lanjut (tidak ada draft, atau user setuju membuangnya). */
+  function confirmDiscard(): boolean {
+    if (!editingNote?.dirty || window.confirm(DISCARD_MSG)) {
+      setEditingNote(null);
+      return true;
+    }
+    return false;
+  }
 
   async function handleFormSubmit(values: NoteFormValues) {
     const payload: Note = {
@@ -252,6 +264,7 @@ export function NotesClient({
                 <button
                   type="button"
                   onClick={() => {
+                    if (n.id !== selected?.id && !confirmDiscard()) return;
                     setSelectedId(n.id);
                     setSheetOpen(true);
                   }}
@@ -349,6 +362,7 @@ export function NotesClient({
               onTogglePin={() => handleToggle("pinned", selected.id)}
               onToggleArchive={() => handleToggle("archived", selected.id)}
               onSaveContent={handleInlineSave}
+              onEditingChange={setEditingNote}
               onClose={() => setSheetOpen(false)}
             />
           ) : (
