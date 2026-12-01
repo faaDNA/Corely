@@ -1,6 +1,5 @@
 "use client";
 
-import { Dialog, DialogDescription, DialogTitle } from "@/components/dialog";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Search, Pin, Archive, FileText, Pencil, Trash2 } from "lucide-react";
 import { Button, cn } from "@repo/ui";
@@ -12,9 +11,11 @@ import {
   noteCategoryLabel,
   type NoteFormValues,
 } from "@/components/notes/note-schema";
-import { deleteNote, saveNote, toggleNote } from "./actions";
+import { deleteNote, restoreNote, saveNote, toggleNote } from "./actions";
 import { toast } from "@/components/toast";
 import { toISO } from "@/lib/calendar-range";
+import { humanDate } from "@/lib/date-label";
+import { isoWIB } from "@/lib/day";
 import { Select } from "@/components/select";
 
 export function NotesClient({
@@ -44,7 +45,6 @@ export function NotesClient({
   const [modal, setModal] = useState<{ open: boolean; initial?: Note | null }>({
     open: false,
   });
-  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
 
   useEffect(() => {
     if (initialQ) {
@@ -172,11 +172,11 @@ export function NotesClient({
     }
   }
 
-  async function confirmDelete() {
-    if (!pendingDelete) return;
-    const id = pendingDelete;
-    setPendingDelete(null);
+  /** Hapus langsung tanpa dialog; "Urungkan" di toast memasukkan ulang catatan yang sama. */
+  async function removeItem(id: string) {
     const backup = notes;
+    const note = notes.find((n) => n.id === id);
+    if (!note) return;
     setNotes((prev) => prev.filter((n) => n.id !== id));
     setSheetOpen(false);
     const res = await deleteNote(id);
@@ -185,7 +185,21 @@ export function NotesClient({
       setNotes(backup);
       return;
     }
-    toast("Catatan dihapus.");
+    toast("Catatan dihapus.", "success", {
+      action: { label: "Urungkan", onClick: () => void undoRemove(note) },
+    });
+  }
+
+  async function undoRemove(note: Note) {
+    setNotes((prev) => (prev.some((n) => n.id === note.id) ? prev : [note, ...prev]));
+    setSelectedId(note.id);
+    const res = await restoreNote(note);
+    if (!res.ok) {
+      setNotes((prev) => prev.filter((n) => n.id !== note.id));
+      toast(res.error ?? "Gagal memulihkan catatan.", "error");
+      return;
+    }
+    toast("Catatan dipulihkan.");
   }
 
   return (
@@ -295,7 +309,7 @@ export function NotesClient({
                       </span>
                     ))}
                     <span className="ml-auto text-[10px] text-slate-600 dark:text-slate-400">
-                      {n.updatedAt}
+                      {n.updatedAt ? humanDate(n.updatedAt, isoWIB()) : ''}
                     </span>
                   </div>
                 </button>
@@ -334,7 +348,7 @@ export function NotesClient({
                   <button
                     type="button"
                     aria-label={`Hapus ${n.title}`}
-                    onClick={() => setPendingDelete(n.id)}
+                    onClick={() => removeItem(n.id)}
                     className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-500 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950 dark:hover:text-red-400"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -358,7 +372,7 @@ export function NotesClient({
             <NoteDetailPanel
               note={selected}
               onMetaEdit={(n) => setModal({ open: true, initial: n })}
-              onDelete={(id) => setPendingDelete(id)}
+              onDelete={(id) => removeItem(id)}
               onTogglePin={() => handleToggle("pinned", selected.id)}
               onToggleArchive={() => handleToggle("archived", selected.id)}
               onSaveContent={handleInlineSave}
@@ -386,30 +400,6 @@ export function NotesClient({
         onClose={() => setModal({ open: false })}
       />
 
-      {pendingDelete && (
-        <Dialog open onClose={() => setPendingDelete(null)} withDescription>
-          <div className="relative w-full max-w-sm rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 p-6 shadow-2xl">
-            <DialogTitle className="text-sm font-semibold text-slate-900 dark:text-white">
-              Hapus catatan ini?
-            </DialogTitle>
-            <DialogDescription className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-              Tindakan ini tidak bisa dibatalkan.
-            </DialogDescription>
-            <div className="mt-4 flex justify-end gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setPendingDelete(null)}
-              >
-                Batal
-              </Button>
-              <Button variant="danger" size="sm" onClick={confirmDelete}>
-                Hapus
-              </Button>
-            </div>
-          </div>
-        </Dialog>
-      )}
     </div>
   );
 }
