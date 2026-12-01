@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import {
-  AlertCircle,
   CheckCircle2,
   Circle,
   Clock,
@@ -15,16 +14,13 @@ import { getProfile } from '@/lib/profile';
 import { getUser } from '@/lib/auth';
 import { getHabits, getNotes, getProjects, getTasks } from '@/lib/mappers';
 import { workingTasks } from '@/lib/task-retention';
-import { daysLate, isoWIB } from '@/lib/day';
+import { isoWIB } from '@/lib/day';
+import { humanDate, humanDateTime } from '@/lib/date-label';
 import { deriveProjectStatus, projectProgress } from '@/lib/project-status';
-import { priorityLabel } from '@/components/tasks/task-schema';
 import { noteCategoryLabel } from '@/components/notes/note-schema';
-
-const PRIORITY_BADGE: Record<string, string> = {
-  HIGH: 'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20',
-  MEDIUM: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20',
-  LOW: 'bg-slate-500/10 text-slate-500 dark:text-slate-400 border-slate-500/20',
-};
+import { TodayTasks } from '@/components/dashboard/today-tasks';
+import { HabitChips } from '@/components/dashboard/habit-chips';
+import { NewTaskButton } from '@/components/dashboard/new-task-button';
 
 export default async function DashboardPage() {
   const user = await getUser();
@@ -69,6 +65,7 @@ export default async function DashboardPage() {
       <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <Greeting profile={profile ?? { name: 'Pengguna', nickname: '', email: '' }} />
         <div className="flex flex-wrap gap-2">
+          <NewTaskButton projects={projects} />
           <Link href="/tasks" className="inline-flex items-center rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"><CheckCircle2 className="mr-2 h-4 w-4" />Tugas</Link>
           <Link href="/projects" className="inline-flex items-center rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"><FolderKanban className="mr-2 h-4 w-4" />Proyek</Link>
           <Link href="/notes" className="inline-flex items-center rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"><NotebookPen className="mr-2 h-4 w-4" />Catatan</Link>
@@ -97,31 +94,8 @@ export default async function DashboardPage() {
             <Link href="/tasks" className="text-xs text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300">Lihat Semua</Link>
           </CardHeader>
           <CardContent className="space-y-2">
-            {overdueTasks.map((t) => (
-              <div key={t.id} className="flex items-center gap-3 rounded-lg border border-red-500/30 bg-red-500/5 p-2.5 text-xs">
-                <AlertCircle className="h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
-                <span className="min-w-0 flex-1 truncate text-slate-800 dark:text-slate-200">{t.title}</span>
-                <span className="shrink-0 font-medium text-red-600 dark:text-red-400">
-                  Terlambat {daysLate(t.dueDate!, today)} hari
-                </span>
-              </div>
-            ))}
-            {todayTasks.length === 0 && overdueTasks.length === 0 && (
-              <p className="py-4 text-center text-sm text-slate-500">Belum ada tugas untuk hari ini.</p>
-            )}
-            {todayTasks.map((t) => (
-              <div key={t.id} className="flex items-center gap-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-2.5 text-xs">
-                <span className={cn(t.status === 'COMPLETED' && 'text-emerald-600 dark:text-emerald-400')}>
-                  {t.status === 'COMPLETED' ? <CheckCircle2 className="h-4 w-4" /> : <Circle className="h-4 w-4 text-slate-400 dark:text-slate-500" />}
-                </span>
-                <span className={cn('min-w-0 flex-1 truncate text-slate-800 dark:text-slate-200', t.status === 'COMPLETED' && 'text-slate-500 line-through dark:text-slate-400')}>
-                  {t.title}
-                </span>
-                <span className={cn('shrink-0 rounded border px-2 py-0.5 text-[10px]', PRIORITY_BADGE[t.priority])}>
-                  {priorityLabel(t.priority)}
-                </span>
-              </div>
-            ))}
+            {/* Bisa dicentang langsung di sini — aksi paling sering tak perlu pindah halaman. */}
+            <TodayTasks overdue={overdueTasks} today={todayTasks} todayISO={today} />
           </CardContent>
         </Card>
 
@@ -165,7 +139,7 @@ export default async function DashboardPage() {
                 <span className="min-w-0 flex-1 truncate text-slate-800 dark:text-slate-200">{t.title}</span>
                 <span className="flex shrink-0 items-center gap-1 text-slate-500">
                   <Clock className="h-3 w-3" />
-                  {t.dueDate}
+                  {humanDate(t.dueDate!, today)}
                 </span>
               </div>
             ))}
@@ -206,22 +180,7 @@ export default async function DashboardPage() {
               <Link href="/habits" className="text-xs text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300">Semua</Link>
             </CardHeader>
             <CardContent>
-              <div className="flex flex-wrap gap-2">
-                {habits.map((h) => (
-                  <span
-                    key={h.id}
-                    className={cn(
-                      'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs',
-                      h.completedToday
-                        ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                        : 'border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400'
-                    )}
-                  >
-                    <Flame className="h-3 w-3" />
-                    {h.name} · {h.streak}
-                  </span>
-                ))}
-              </div>
+              <HabitChips habits={habits} />
               {habits.length === 0 && (
                 <p className="py-4 text-center text-sm text-slate-500">
                   Belum ada kebiasaan.{' '}
@@ -244,7 +203,7 @@ export default async function DashboardPage() {
             <span key={t.id} className="inline-flex items-center gap-2 rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 py-2 text-xs text-blue-700 dark:text-blue-300">
               <CalendarClock className="h-4 w-4 text-blue-600 dark:text-blue-400" />
               <span className="font-medium">{t.title}</span>
-              <span className="text-blue-600/80 dark:text-blue-400/80">{t.dueDate}{t.dueTime ? ` · ${t.dueTime}` : ''}</span>
+              <span className="text-blue-600/80 dark:text-blue-400/80">{humanDateTime(t.dueDate!, today, t.dueTime)}</span>
             </span>
           ))}
           {upcomingSchedules.length === 0 && (
