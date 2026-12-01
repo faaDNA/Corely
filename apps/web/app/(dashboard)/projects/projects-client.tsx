@@ -11,6 +11,8 @@ import { PROJECT_STATUS_BADGE, PROJECT_STATUS_LABELS, type ProjectFormValues } f
 import { deriveProjectStatus, projectProgress } from '@/lib/project-status';
 import { saveProject, deleteProject } from './actions';
 import { toast } from '@/components/toast';
+import { humanDate } from '@/lib/date-label';
+import { isoWIB } from '@/lib/day';
 
 export function ProjectsClient({ initialProjects, tasks, initialQ = '' }: { initialProjects: Project[]; tasks: Task[]; initialQ?: string }) {
   const [projects, setProjects] = useState(initialProjects);
@@ -195,7 +197,7 @@ export function ProjectsClient({ initialProjects, tasks, initialQ = '' }: { init
               </div>
 
               <div className="mt-3 flex items-center gap-3 text-xs text-slate-500">
-                {p.deadline && <span className="inline-flex items-center gap-1"><Calendar className="h-3.5 w-3.5" />{p.deadline}</span>}
+                {p.deadline && <span className="inline-flex items-center gap-1"><Calendar className="h-3.5 w-3.5" />{humanDate(p.deadline, isoWIB())}</span>}
                 <span className="ml-auto inline-flex items-center gap-1"><ListChecks className="h-3.5 w-3.5" />{relatedCount(p.id)} tugas</span>
               </div>
 

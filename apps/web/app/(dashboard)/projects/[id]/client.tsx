@@ -8,6 +8,8 @@ import { cn } from '@repo/ui';
 import type { Project, Task } from '@repo/types';
 import { PROJECT_STATUS_BADGE, PROJECT_STATUS_LABELS } from '@/components/projects/project-schema';
 import { deriveProjectStatus, projectProgress } from '@/lib/project-status';
+import { humanDate } from '@/lib/date-label';
+import { isoWIB } from '@/lib/day';
 import { ProjectTasksPanel } from '@/components/projects/project-tasks-panel';
 
 export default function ProjectDetailClient({
@@ -58,7 +60,7 @@ export default function ProjectDetailClient({
 
         <div className="mt-4 grid gap-4 text-xs sm:grid-cols-2">
           {project.deadline && (
-            <span className="inline-flex items-center gap-2 text-slate-600 dark:text-slate-300"><Calendar className="h-4 w-4 text-blue-600 dark:text-blue-400" />Tenggat: {project.deadline}</span>
+            <span className="inline-flex items-center gap-2 text-slate-600 dark:text-slate-300"><Calendar className="h-4 w-4 text-blue-600 dark:text-blue-400" />Tenggat: {humanDate(project.deadline, isoWIB())}</span>
           )}
           {project.repoUrl && (
             <a href={project.repoUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300">
