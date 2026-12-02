@@ -1,6 +1,5 @@
 "use client";
 
-import { Dialog, DialogDescription, DialogTitle } from "@/components/dialog";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Search, Star, Pencil, Trash2, ExternalLink } from "lucide-react";
 import { Button, cn } from "@repo/ui";
@@ -11,7 +10,7 @@ import {
   bookmarkCategoryLabel,
   type BookmarkFormValues,
 } from "@/components/bookmarks/bookmark-schema";
-import { deleteBookmark, saveBookmark, toggleBookmark } from "./actions";
+import { deleteBookmark, restoreBookmark, saveBookmark, toggleBookmark } from "./actions";
 import { toast } from "@/components/toast";
 import { Select } from "@/components/select";
 
@@ -38,7 +37,6 @@ export function BookmarksClient({
     open: boolean;
     initial?: Bookmark | null;
   }>({ open: false });
-  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
 
   // Sinkron ulang saat server kirim data baru (revalidatePath di server action) — ganti ID sementara dengan UUID asli.
   useEffect(() => setBookmarks(initialBookmarks), [initialBookmarks]);
@@ -106,19 +104,32 @@ export function BookmarksClient({
     }
   }
 
-  async function confirmDelete() {
-    if (!pendingDelete) return;
-    const id = pendingDelete;
+  /** Hapus langsung tanpa dialog; "Urungkan" di toast memasukkan ulang bookmark yang sama. */
+  async function removeItem(id: string) {
     const backup = bookmarks;
+    const bookmark = bookmarks.find((b) => b.id === id);
+    if (!bookmark) return;
     setBookmarks((prev) => prev.filter((b) => b.id !== id));
-    setPendingDelete(null);
     const res = await deleteBookmark(id);
     if (!res.ok) {
       toast(res.error ?? "Gagal menghapus bookmark.", "error");
       setBookmarks(backup);
       return;
     }
-    toast("Bookmark dihapus.");
+    toast("Bookmark dihapus.", "success", {
+      action: { label: "Urungkan", onClick: () => void undoRemove(bookmark) },
+    });
+  }
+
+  async function undoRemove(bookmark: Bookmark) {
+    setBookmarks((prev) => (prev.some((b) => b.id === bookmark.id) ? prev : [bookmark, ...prev]));
+    const res = await restoreBookmark(bookmark);
+    if (!res.ok) {
+      setBookmarks((prev) => prev.filter((b) => b.id !== bookmark.id));
+      toast(res.error ?? "Gagal memulihkan bookmark.", "error");
+      return;
+    }
+    toast("Bookmark dipulihkan.");
   }
 
   return (
@@ -245,7 +256,7 @@ export function BookmarksClient({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setPendingDelete(b.id)}
+                  onClick={() => removeItem(b.id)}
                   aria-label={`Hapus ${b.title}`}
                   className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950 dark:hover:text-red-400"
                 >
@@ -264,30 +275,6 @@ export function BookmarksClient({
         onClose={() => setModal({ open: false })}
       />
 
-      {pendingDelete && (
-        <Dialog open onClose={() => setPendingDelete(null)} withDescription>
-          <div className="relative w-full max-w-sm rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 p-6 shadow-2xl">
-            <DialogTitle className="text-sm font-semibold text-slate-900 dark:text-white">
-              Hapus bookmark ini?
-            </DialogTitle>
-            <DialogDescription className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-              Tindakan ini tidak bisa dibatalkan.
-            </DialogDescription>
-            <div className="mt-4 flex justify-end gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setPendingDelete(null)}
-              >
-                Batal
-              </Button>
-              <Button variant="danger" size="sm" onClick={confirmDelete}>
-                Hapus
-              </Button>
-            </div>
-          </div>
-        </Dialog>
-      )}
     </div>
   );
 }

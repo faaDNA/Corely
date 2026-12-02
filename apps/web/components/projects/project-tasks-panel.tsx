@@ -1,15 +1,16 @@
 'use client';
 
-import { Dialog, DialogDescription, DialogTitle } from '@/components/dialog';
 import { useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import { Plus, Pencil, Trash2, CheckCircle2, Circle } from 'lucide-react';
 import { Button, cn } from '@repo/ui';
 import type { Project, Task, TaskStatus, TaskPriority } from '@repo/types';
 import { TaskFormModal } from '@/components/tasks/task-form-modal';
 import { priorityLabel, type TaskFormValues } from '@/components/tasks/task-schema';
-import { deleteTask, saveTask, toggleTask } from '@/app/(dashboard)/tasks/actions';
+import { deleteTask, restoreTask, saveTask, toggleTask } from '@/app/(dashboard)/tasks/actions';
 import { toast } from '@/components/toast';
 import { toISO } from '@/lib/calendar-range';
+import { humanDate, humanDateTime } from '@/lib/date-label';
+import { isoWIB } from '@/lib/day';
 
 const PRIORITY_BADGE: Record<string, string> = {
   HIGH: 'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20',
@@ -27,7 +28,6 @@ export function ProjectTasksPanel({ projectId, projectName, projects, tasks, set
   onChanged?: () => void;
 }) {
   const [modal, setModal] = useState<{ open: boolean; initial?: Task | null }>({ open: false });
-  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
 
   const related = useMemo(
     () => tasks.filter((t) => t.projectId === projectId && !t.deletedAt).sort((a, b) => Number(a.status === 'COMPLETED') - Number(b.status === 'COMPLETED')),
@@ -94,19 +94,31 @@ export function ProjectTasksPanel({ projectId, projectName, projects, tasks, set
     }
   }
 
-  async function confirmDelete() {
-    if (!pendingDelete) return;
-    const id = pendingDelete;
+  /** Hapus langsung tanpa dialog; "Urungkan" di toast memulihkannya (soft delete). */
+  async function removeItem(id: string) {
     const backup = tasks;
+    const task = tasks.find((t) => t.id === id);
+    if (!task) return;
     setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, deletedAt: toISO(new Date()) } : t)));
-    setPendingDelete(null);
     const res = await deleteTask(id);
     if (!res.ok) {
       setTasks(backup);
       toast(res.error ?? 'Gagal menghapus tugas.', 'error');
       return;
     }
-    toast('Tugas dihapus.');
+    toast('Tugas dihapus.', 'success', { action: { label: 'Urungkan', onClick: () => void undoRemove(task) } });
+  }
+
+  async function undoRemove(task: Task) {
+    const alive = { ...task, deletedAt: undefined };
+    setTasks((prev) => (prev.some((t) => t.id === task.id) ? prev.map((t) => (t.id === task.id ? alive : t)) : [...prev, alive]));
+    const res = await restoreTask(task.id);
+    if (!res.ok) {
+      setTasks((prev) => prev.map((t) => (t.id === task.id ? task : t)));
+      toast(res.error ?? 'Gagal memulihkan tugas.', 'error');
+      return;
+    }
+    toast('Tugas dipulihkan.');
   }
 
   return (
@@ -134,14 +146,14 @@ export function ProjectTasksPanel({ projectId, projectName, projects, tasks, set
               <span className={cn('min-w-0 flex-1 text-slate-800 dark:text-slate-200', t.status === 'COMPLETED' && 'text-slate-500 line-through dark:text-slate-400')}>
                 {t.title}
                 {t.dateMode === 'schedule' && t.dueDate && (
-                  <span className="ml-2 text-blue-600 dark:text-blue-400">{t.dueDate}{t.dueTime ? ` · ${t.dueTime}` : ''}</span>
+                  <span className="ml-2 text-blue-600 dark:text-blue-400">{t.dueDate ? humanDateTime(t.dueDate, isoWIB(), t.dueTime) : ''}</span>
                 )}
-                {t.dateMode !== 'schedule' && t.dueDate && <span className="ml-2 text-amber-600 dark:text-amber-400">{t.dueDate}</span>}
+                {t.dateMode !== 'schedule' && t.dueDate && <span className="ml-2 text-amber-600 dark:text-amber-400">{humanDate(t.dueDate, isoWIB())}</span>}
               </span>
               <span className={cn('shrink-0 rounded border px-1.5 py-0.5 text-[10px]', PRIORITY_BADGE[t.priority])}>{priorityLabel(t.priority)}</span>
               <span className="-my-1.5 flex shrink-0 gap-1 transition group-focus-within:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100">
                 <button type="button" onClick={() => setModal({ open: true, initial: t })} aria-label={`Ubah ${t.title}`} className="inline-flex items-center justify-center rounded p-2.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 dark:hover:text-slate-200"><Pencil className="h-3.5 w-3.5" /></button>
-                <button type="button" onClick={() => setPendingDelete(t.id)} aria-label={`Hapus ${t.title}`} className="inline-flex items-center justify-center rounded p-2.5 text-slate-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950 dark:hover:text-red-400"><Trash2 className="h-3.5 w-3.5" /></button>
+                <button type="button" onClick={() => removeItem(t.id)} aria-label={`Hapus ${t.title}`} className="inline-flex items-center justify-center rounded p-2.5 text-slate-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950 dark:hover:text-red-400"><Trash2 className="h-3.5 w-3.5" /></button>
               </span>
             </div>
           ))}
@@ -157,18 +169,6 @@ export function ProjectTasksPanel({ projectId, projectName, projects, tasks, set
         onClose={() => setModal({ open: false })}
       />
 
-      {pendingDelete && (
-        <Dialog open onClose={() => setPendingDelete(null)} withDescription>
-          <div className="relative w-full max-w-sm rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 p-6 shadow-2xl">
-            <DialogTitle className="text-sm font-semibold text-slate-900 dark:text-white">Hapus tugas ini?</DialogTitle>
-            <DialogDescription className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">Tugas dihapus dari daftar.</DialogDescription>
-            <div className="mt-4 flex justify-end gap-2">
-              <Button variant="ghost" size="sm" onClick={() => setPendingDelete(null)}>Batal</Button>
-              <Button variant="danger" size="sm" onClick={confirmDelete}>Hapus</Button>
-            </div>
-          </div>
-        </Dialog>
-      )}
     </div>
   );
 }

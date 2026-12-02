@@ -1,6 +1,5 @@
 "use client";
 
-import { Dialog, DialogDescription, DialogTitle } from "@/components/dialog";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Search } from "lucide-react";
 import { Button, cn } from "@repo/ui";
@@ -11,7 +10,7 @@ import { Select } from "@/components/select";
 import { TaskListView } from "@/components/tasks/task-views";
 import { toast } from "@/components/toast";
 import { toISO } from "@/lib/calendar-range";
-import { deleteTask, saveTask, toggleTask } from "./actions";
+import { deleteTask, restoreTask, saveTask, toggleTask } from "./actions";
 
 const NEW_ID = () => `new-${Date.now()}`;
 
@@ -41,7 +40,6 @@ export function TasksClient({
   const [modal, setModal] = useState<{ open: boolean; initial?: Task | null }>({
     open: false,
   });
-  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
 
   // Sinkron ulang saat server kirim data baru (revalidatePath di server action).
   useEffect(() => setTasks(initialTasks), [initialTasks]);
@@ -164,10 +162,11 @@ export function TasksClient({
     toast(modal.initial ? "Tugas diperbarui." : "Tugas ditambahkan.");
   }
 
-  async function confirmDelete() {
-    if (!pendingDelete) return;
-    const id = pendingDelete;
-    setPendingDelete(null);
+  /** Hapus langsung tanpa dialog; "Urungkan" di toast memulihkannya (soft delete). */
+  async function removeItem(id: string) {
+    // Disimpan sebelum hapus: data server berikutnya (hanya tugas aktif) tak lagi memuatnya.
+    const task = tasks.find((t) => t.id === id);
+    if (!task) return;
     setTasks((prev) =>
       prev.map((t) => (t.id === id ? { ...t, deletedAt: todayISO() } : t)),
     );
@@ -177,7 +176,25 @@ export function TasksClient({
       setTasks(initialTasks);
       return;
     }
-    toast("Tugas dihapus.");
+    toast("Tugas dihapus.", "success", {
+      action: { label: "Urungkan", onClick: () => void undoRemove(task) },
+    });
+  }
+
+  async function undoRemove(task: Task) {
+    const alive = { ...task, deletedAt: undefined };
+    setTasks((prev) =>
+      prev.some((t) => t.id === task.id)
+        ? prev.map((t) => (t.id === task.id ? alive : t))
+        : [...prev, alive],
+    );
+    const res = await restoreTask(task.id);
+    if (!res.ok) {
+      setTasks((prev) => prev.filter((t) => t.id !== task.id));
+      toast(res.error ?? "Gagal memulihkan tugas.", "error");
+      return;
+    }
+    toast("Tugas dipulihkan.");
   }
 
   return (
@@ -276,7 +293,7 @@ export function TasksClient({
         projects={projects}
         onToggle={handleToggle}
         onEdit={(t) => setModal({ open: true, initial: t })}
-        onDelete={setPendingDelete}
+        onDelete={removeItem}
       />
 
       <TaskFormModal
@@ -287,31 +304,6 @@ export function TasksClient({
         onClose={() => setModal({ open: false })}
       />
 
-      {pendingDelete && (
-        <Dialog open onClose={() => setPendingDelete(null)} withDescription>
-          <div className="relative w-full max-w-sm rounded-xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
-            <DialogTitle className="text-sm font-semibold text-slate-900 dark:text-white">
-              Hapus tugas ini?
-            </DialogTitle>
-            <DialogDescription className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-              Tugas disembunyikan dari daftar. Yang sudah selesai tetap dihitung
-              di statistik selama 5 bulan, lalu dihapus permanen.
-            </DialogDescription>
-            <div className="mt-4 flex justify-end gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setPendingDelete(null)}
-              >
-                Batal
-              </Button>
-              <Button variant="danger" size="sm" onClick={confirmDelete}>
-                Hapus
-              </Button>
-            </div>
-          </div>
-        </Dialog>
-      )}
     </div>
   );
 }

@@ -67,3 +67,20 @@ export async function deleteNote(noteId: string): Promise<{ ok: boolean; error?:
     return { ok: false, error: e instanceof Error ? e.message : 'Gagal menghapus catatan.' };
   }
 }
+
+/**
+ * "Urungkan" setelah hapus: catatan dihapus permanen, jadi dimasukkan ulang dengan id yang sama
+ * (tidak ada data turunan yang ikut terhapus). ponytail: updated_at ikut baru; kalau perlu waktu
+ * asli dipertahankan, ganti ke soft delete seperti tugas.
+ */
+export async function restoreNote(note: Note): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const userId = await requireUser();
+    const { error } = await createClient().from('notes').insert({ id: note.id, ...toNoteRow(userId, note) });
+    if (error) return { ok: false, error: error.message };
+    refresh();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : 'Gagal memulihkan catatan.' };
+  }
+}

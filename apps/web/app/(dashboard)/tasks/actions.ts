@@ -90,3 +90,20 @@ export async function fetchTasks(): Promise<Task[]> {
     return [];
   }
 }
+
+/** "Urungkan" setelah hapus: tugas di Tong Sampah kembali aktif. */
+export async function restoreTask(taskId: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const userId = await requireUser();
+    const { error } = await createClient()
+      .from('tasks')
+      .update({ deleted_at: null })
+      .eq('id', taskId)
+      .eq('user_id', userId);
+    if (error) return { ok: false, error: error.message };
+    refresh();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : 'Gagal memulihkan tugas.' };
+  }
+}

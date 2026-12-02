@@ -70,3 +70,17 @@ export async function deleteBookmark(bookmarkId: string): Promise<{ ok: boolean;
     return { ok: false, error: e instanceof Error ? e.message : 'Gagal menghapus bookmark.' };
   }
 }
+
+/** "Urungkan" setelah hapus: bookmark dimasukkan ulang dengan id yang sama (tanpa data turunan). */
+export async function restoreBookmark(bookmark: Bookmark): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const userId = await requireUser();
+    if (!isHttpUrl(bookmark.url)) return { ok: false, error: 'URL harus diawali http:// atau https://.' };
+    const { error } = await createClient().from('bookmarks').insert({ id: bookmark.id, ...toBookmarkRow(userId, bookmark) });
+    if (error) return { ok: false, error: error.message };
+    refresh();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : 'Gagal memulihkan bookmark.' };
+  }
+}
