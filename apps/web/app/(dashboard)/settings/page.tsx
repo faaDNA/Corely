@@ -1,8 +1,16 @@
-import { redirect } from 'next/navigation';
 import { requireProfile } from '@/lib/profile';
+import { createClient } from '@/lib/supabase/server';
+import { hasPassword } from '@/lib/has-password';
 import { SettingsClient } from './settings-client';
 
 export default async function SettingsPage() {
   const profile = await requireProfile();
-  return <SettingsClient initialProfile={profile} />;
+  // getUser (bukan getClaims): metadata di JWT bisa basi setelah password baru dibuat.
+  // Mode dummy tanpa env → anggap punya password (form lama).
+  let withPassword = true;
+  if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
+    const { data } = await createClient().auth.getUser();
+    if (data.user) withPassword = hasPassword(data.user);
+  }
+  return <SettingsClient initialProfile={profile} hasPassword={withPassword} />;
 }

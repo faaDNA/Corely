@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import type { Profile } from '@repo/types';
 import { createClient } from '@/lib/supabase/server';
+import { hasPassword } from '@/lib/has-password';
 
 type Result = { error?: string; message?: string };
 
@@ -60,8 +61,27 @@ export async function changePassword(current: string, next: string): Promise<Res
   const { error: reauthErr } = await supabase.auth.signInWithPassword({ email: user.email, password: current });
   if (reauthErr) return { error: 'Password saat ini salah.' };
 
-  const { error } = await supabase.auth.updateUser({ password: next });
+  const { error } = await supabase.auth.updateUser({ password: next, data: { has_password: true } });
   if (error) return { error: `Gagal ubah password: ${error.message}` };
 
   return { message: 'Password berhasil diubah.' };
+}
+
+/** Akun Google tanpa password: buat password pertama (tanpa password lama). Ditolak bila sudah punya. */
+export async function createPassword(next: string): Promise<Result> {
+  if (next.length < 6) return { error: 'Password minimal 6 karakter.' };
+
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: 'Sesi berakhir. Masuk ulang.' };
+  // Wajib dicek di server: tanpa ini sesi curian bisa ganti password tanpa tahu password lama.
+  if (hasPassword(user)) return { error: 'Akun sudah punya password. Gunakan Ubah Password.' };
+
+  const { error } = await supabase.auth.updateUser({ password: next, data: { has_password: true } });
+  if (error) return { error: `Gagal membuat password: ${error.message}` };
+
+  revalidatePath('/settings');
+  return { message: 'Password dibuat. Sekarang bisa masuk dengan email + password juga.' };
 }
