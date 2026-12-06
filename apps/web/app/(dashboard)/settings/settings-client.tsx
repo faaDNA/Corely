@@ -7,12 +7,14 @@ import { Sun, Moon, Monitor, User, Palette, LogOut, Check, Lock, Eye, EyeOff, Lo
 import { Button, Card, CardContent, CardHeader, CardTitle, CardDescription, cn } from '@repo/ui';
 import type { Profile } from '@repo/types';
 import { logoutAndReleasePush } from '@/lib/logout-client';
-import { changePassword, updateProfile } from './actions';
+import { changePassword, createPassword, updateProfile } from './actions';
 import { toast } from '@/components/toast';
 import { SubmitButton } from '@/components/submit-button';
 
-export function SettingsClient({ initialProfile }: { initialProfile: Profile }) {
+export function SettingsClient({ initialProfile, hasPassword }: { initialProfile: Profile; hasPassword: boolean }) {
   const { theme, setTheme } = useTheme();
+  // Akun Google tanpa password: form "Buat Password" tanpa kolom password lama.
+  const [withPw, setWithPw] = useState(hasPassword);
   const [mounted, setMounted] = useState(false);
   const [profile, setProfile] = useState(initialProfile);
   const [pw, setPw] = useState({ current: '', next: '', confirm: '' });
@@ -49,9 +51,10 @@ export function SettingsClient({ initialProfile }: { initialProfile: Profile }) 
     }
     setSaving((s) => ({ ...s, password: true }));
     try {
-      const res = await changePassword(pw.current, pw.next);
+      const res = withPw ? await changePassword(pw.current, pw.next) : await createPassword(pw.next);
       toast(res.error ?? res.message ?? 'Password berhasil diubah.', res.error ? 'error' : 'success');
       if (!res.error) {
+        setWithPw(true);
         setPw({ current: '', next: '', confirm: '' });
         setShowPw({ current: false, next: false, confirm: false });
       }
@@ -111,14 +114,22 @@ export function SettingsClient({ initialProfile }: { initialProfile: Profile }) 
         </CardContent>
       </Card>
 
-      {/* Ubah Password */}
+      {/* Ubah / Buat Password */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base"><Lock className="h-4 w-4 text-amber-500" />Ubah Password</CardTitle>
-          <CardDescription>Ganti password akun Anda.</CardDescription>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Lock className="h-4 w-4 text-amber-500" />
+            {withPw ? 'Ubah Password' : 'Buat Password (opsional)'}
+          </CardTitle>
+          <CardDescription>
+            {withPw
+              ? 'Ganti password akun Anda.'
+              : 'Anda masuk dengan Google. Buat password agar bisa masuk dengan email + password juga.'}
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={savePassword} className="grid gap-3 sm:grid-cols-2">
+            {withPw && (
             <div className="space-y-1.5 sm:col-span-2">
               <label htmlFor="s-pw-current" className="text-xs font-medium text-slate-600 dark:text-slate-300">Password Saat Ini</label>
               <div className={pwFieldCls}>
@@ -128,6 +139,7 @@ export function SettingsClient({ initialProfile }: { initialProfile: Profile }) 
                 </button>
               </div>
             </div>
+            )}
             <div className="space-y-1.5">
               <label htmlFor="s-pw-next" className="text-xs font-medium text-slate-600 dark:text-slate-300">Password Baru</label>
               <div className={pwFieldCls}>
@@ -149,11 +161,13 @@ export function SettingsClient({ initialProfile }: { initialProfile: Profile }) 
             <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
               <Button type="submit" size="sm" disabled={saving.password}>
                 {saving.password ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}
-                Simpan Password
+                {withPw ? 'Simpan Password' : 'Buat Password'}
               </Button>
+              {withPw && (
               <Link href="/forgot-password" className="inline-flex items-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
                 Lupa Password?
               </Link>
+              )}
             </div>
           </form>
         </CardContent>

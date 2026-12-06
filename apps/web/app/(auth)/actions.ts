@@ -136,7 +136,7 @@ export async function resetPassword(_prev: unknown, formData: FormData): Promise
   if (password !== confirm) return reply({ error: 'Konfirmasi password tidak cocok.' });
 
   const supabase = createClient();
-  const { error } = await supabase.auth.updateUser({ password });
+  const { error } = await supabase.auth.updateUser({ password, data: { has_password: true } });
   if (error) return reply({ error: idError(error.message) });
   redirect('/login');
 }
