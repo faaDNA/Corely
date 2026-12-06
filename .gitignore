@@ -34,3 +34,6 @@ supabase/.branches/
 
 # artefak kerja desain (sketsa & proses), bukan bagian produk — tetap lokal
 .impeccable/
+
+# referensi desain (Lottie, mockup) — lokal saja
+references/
