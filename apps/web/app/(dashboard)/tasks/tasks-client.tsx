@@ -34,10 +34,8 @@ export function TasksClient({
   /** Aktif = TODO (default), Selesai = riwayat. Tanpa "Semua": tugas selesai tak menumpuki daftar kerja. */
   const [status, setStatus] = useState<TaskStatus>("TODO");
   const [priority, setPriority] = useState("all");
-  /** default: hanya tugas tanpa proyek. 'all' = semua termasuk tugas proyek. Dari global search: 'all' supaya hasil ber-proyek tetap tampil. */
-  const [project, setProject] = useState<"all" | "none" | string>(
-    initialQ ? "all" : "none",
-  );
+  /** default 'all': semua tugas termasuk proyek (label proyek di tiap baris). 'none' = tugas pribadi saja. */
+  const [project, setProject] = useState<"all" | "none" | string>("all");
   const [sort, setSort] = useState<"due" | "new">("due");
   const [modal, setModal] = useState<{ open: boolean; initial?: Task | null }>({
     open: false,
@@ -274,8 +272,8 @@ export function TasksClient({
             onValueChange={(v) => setProject(v)}
             ariaLabel="Filter proyek"
             options={[
-              { value: "none", label: "Tanpa proyek" },
               { value: "all", label: "Semua tugas" },
+              { value: "none", label: "Tanpa proyek" },
               ...projects.map((p) => ({ value: p.id, label: p.name })),
             ]}
           />
