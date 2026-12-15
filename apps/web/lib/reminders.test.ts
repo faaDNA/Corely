@@ -17,3 +17,7 @@ const m = reminderTargets('2026-10-22', '00:30');
 assert.equal(new Date(m.H).toISOString(), '2026-10-21T23:30:00.000Z');
 
 console.log('reminders.test.ts OK');
+
+// due_time dari DB berformat 'HH:MM:SS' → sama dengan 'HH:MM'
+assert.deepEqual(reminderTargets('2026-12-15', '09:30:00'), reminderTargets('2026-12-15', '09:30'));
+assert.ok(!Number.isNaN(reminderTargets('2026-12-15', '09:30:00').H));
