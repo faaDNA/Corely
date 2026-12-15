@@ -9,5 +9,5 @@ export default async function TasksPage({ searchParams }: { searchParams: { q?: 
 
   const [tasks, projects] = await Promise.all([getTasks(user.id, { activeOnly: true }), getProjects(user.id)]);
 
-  return <TasksClient initialTasks={tasks} projects={projects} initialQ={searchParams.q ?? ''} />;
+  return <TasksClient initialTasks={tasks} projects={projects} initialQ={searchParams.q ?? ''} key={searchParams.q ?? ''} />;
 }

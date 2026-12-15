@@ -148,7 +148,6 @@ export function TasksClient({
           : undefined,
     };
 
-    setModal({ open: false });
     setTasks((prev) =>
       modal.initial
         ? prev.map((t) => (t.id === modal.initial!.id ? payload : t))
@@ -166,6 +165,7 @@ export function TasksClient({
       );
       return;
     }
+    setModal({ open: false });
     toast(modal.initial ? "Tugas diperbarui." : "Tugas ditambahkan.");
   }
 

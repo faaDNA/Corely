@@ -72,7 +72,6 @@ export function ProjectTasksPanel({ projectId, projectName, projects, tasks, set
     };
     const stays = payload.projectId === projectId;
     const before = modal.initial;
-    setModal({ open: false });
     if (modal.initial) {
       setTasks((prev) =>
         stays ? prev.map((t) => (t.id === modal.initial!.id ? payload : t)) : prev.filter((t) => t.id !== modal.initial!.id)
@@ -90,6 +89,7 @@ export function ProjectTasksPanel({ projectId, projectName, projects, tasks, set
       });
       return;
     }
+    setModal({ open: false });
     if (!stays) {
       const target = projects.find((p) => p.id === payload.projectId)?.name;
       toast(target ? `Tugas dipindah ke ${target}.` : 'Tugas dikeluarkan dari proyek ini.');

@@ -82,7 +82,6 @@ export function ProjectsClient({ initialProjects, tasks, initialQ = '' }: { init
       deployUrl: values.deployUrl || undefined,
     };
     const before = modal.initial;
-    setModal({ open: false });
     setProjects((prev) => (before ? prev.map((p) => (p.id === before.id ? payload : p)) : [...prev, payload]));
     const res = await saveProject(payload);
     if (!res.ok) {
@@ -90,6 +89,7 @@ export function ProjectsClient({ initialProjects, tasks, initialQ = '' }: { init
       setProjects((prev) => (before ? prev.map((p) => (p.id === before.id ? before : p)) : prev.filter((p) => p.id !== payload.id)));
       return;
     }
+    setModal({ open: false });
     toast(before ? 'Proyek diperbarui.' : 'Proyek ditambahkan.');
   }
 

@@ -13,7 +13,6 @@ export function NewTaskButton({ projects }: { projects: Project[] }) {
   const [open, setOpen] = useState(false);
 
   async function submit(values: TaskFormValues) {
-    setOpen(false);
     const payload: Task = {
       id: crypto.randomUUID(),
       title: values.title,
@@ -27,7 +26,13 @@ export function NewTaskButton({ projects }: { projects: Project[] }) {
       tags: values.tags ? values.tags.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
     };
     const res = await saveTask(payload);
-    toast(res.ok ? 'Tugas ditambahkan.' : res.error ?? 'Gagal menyimpan tugas.', res.ok ? 'success' : 'error');
+    if (!res.ok) {
+      // Modal tetap terbuka: isian tidak hilang, pengguna bisa coba lagi.
+      toast(res.error ?? 'Gagal menyimpan tugas.', 'error');
+      return;
+    }
+    setOpen(false);
+    toast('Tugas ditambahkan.');
   }
 
   return (

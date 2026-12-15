@@ -114,7 +114,8 @@ export function GlobalSearch() {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-start justify-center p-4 pt-[12vh]">
+    // role="dialog": editor catatan melewatkan Esc saat ada dialog terbuka → satu Esc hanya menutup pencarian.
+    <div role="dialog" aria-modal="true" aria-label="Pencarian" className="fixed inset-0 z-[70] flex items-start justify-center p-4 pt-[12vh]">
       <div className="absolute inset-0 bg-black/60" onClick={() => setOpen(false)} />
       <div className="relative w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 shadow-2xl">
         <div className="flex items-center gap-3 border-b border-slate-200 dark:border-slate-800 px-4 py-3">

@@ -75,7 +75,6 @@ export function BookmarksClient({
       favorite: modal.initial?.favorite,
     };
     const before = modal.initial;
-    setModal({ open: false });
     if (modal.initial)
       setBookmarks((prev) =>
         prev.map((b) => (b.id === modal.initial!.id ? payload : b)),
@@ -91,6 +90,7 @@ export function BookmarksClient({
       toast(res.error ?? "Gagal menyimpan bookmark.", "error");
       return;
     }
+    setModal({ open: false });
     toast(before ? "Bookmark diperbarui." : "Bookmark ditambahkan.");
   }
 

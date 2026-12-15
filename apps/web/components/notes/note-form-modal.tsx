@@ -13,7 +13,8 @@ import { noteSchema, type NoteFormValues, NOTE_CATEGORIES, noteCategoryLabel } f
 interface Props {
   open: boolean;
   initial?: Note | null;
-  onSubmit: (values: NoteFormValues) => void;
+  /** Async: modal tetap terbuka sampai selesai; induk menutupnya hanya bila simpan berhasil. */
+  onSubmit: (values: NoteFormValues) => void | Promise<void>;
   onClose: () => void;
 }
 
@@ -21,7 +22,7 @@ const inputCls =
   'w-full rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-blue-500 focus:outline-none';
 
 export function NoteFormModal({ open, initial, onSubmit, onClose }: Props) {
-  const { register, control, handleSubmit, reset, formState: { errors } } = useForm<NoteFormValues>({
+  const { register, control, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<NoteFormValues>({
     resolver: zodResolver(noteSchema),
     defaultValues: {
       title: initial?.title ?? '',
@@ -87,7 +88,7 @@ export function NoteFormModal({ open, initial, onSubmit, onClose }: Props) {
         </div>
         <div className="mt-6 flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>Batal</Button>
-          <Button type="submit">{initial ? 'Simpan' : 'Tambah'}</Button>
+          <Button type="submit" disabled={isSubmitting}>{isSubmitting ? 'Menyimpan…' : initial ? 'Simpan' : 'Tambah'}</Button>
         </div>
       </form>
     </Dialog>

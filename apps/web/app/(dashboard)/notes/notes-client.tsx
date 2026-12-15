@@ -46,18 +46,8 @@ export function NotesClient({
     open: false,
   });
 
-  useEffect(() => {
-    if (initialQ) {
-      setQ(initialQ);
-      const m = initialNotes.find((n) =>
-        n.title.toLowerCase().includes(initialQ.toLowerCase()),
-      );
-      if (m) {
-        setSelectedId(m.id);
-        if (m.archived) setShowArchived(true);
-      }
-    }
-  }, [initialQ, initialNotes]);
+  // ?q= baru dari pencarian global → page me-remount komponen ini (key={q}), state awal di atas yang memilih catatan.
+  // Dulu efek di sini juga bergantung pada initialNotes → kotak cari & pilihan melompat balik tiap simpan.
 
   // Sinkron ulang saat server kirim data baru (revalidatePath di server action).
   useEffect(() => {
@@ -117,7 +107,6 @@ export function NotesClient({
       updatedAt: toISO(new Date()),
     };
     const before = modal.initial;
-    setModal({ open: false });
     const prevSelected = selectedId;
     if (before)
       setNotes((prev) => prev.map((n) => (n.id === before.id ? payload : n)));
@@ -136,6 +125,7 @@ export function NotesClient({
       toast(res.error ?? "Gagal menyimpan catatan.", "error");
       return;
     }
+    setModal({ open: false });
     toast(before ? "Catatan diperbarui." : "Catatan ditambahkan.");
   }
 

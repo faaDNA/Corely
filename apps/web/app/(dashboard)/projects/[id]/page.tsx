@@ -2,13 +2,16 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { getProjects, getProjectTasks } from '@/lib/mappers';
 import { getUser } from '@/lib/auth';
+import { isUuid } from '@/lib/save-owned';
 import ProjectDetailClient from './client';
 
 export default async function ProjectDetailPage({ params }: { params: { id: string } }) {
   const user = await getUser();
   if (!user) redirect('/login');
 
-  const [projects, tasks] = await Promise.all([getProjects(user.id), getProjectTasks(user.id, params.id)]);
+  // ID asal-asalan di URL → Postgres error cast uuid (halaman error). Lewati query tugas, tampilkan "tidak ditemukan".
+  const valid = isUuid(params.id);
+  const [projects, tasks] = await Promise.all([getProjects(user.id), valid ? getProjectTasks(user.id, params.id) : []]);
   const project = projects.find((p) => p.id === params.id);
   if (!project) {
     return (

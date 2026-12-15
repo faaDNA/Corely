@@ -8,8 +8,11 @@ import { SubmitButton } from '@/components/submit-button';
 
 const initialState: { error?: string; message?: string } = {};
 
-export function ForgotPasswordForm() {
-  const [state, formAction] = useFormState(forgotPassword, initialState);
+export function ForgotPasswordForm({ expired = false }: { expired?: boolean }) {
+  const [state, formAction] = useFormState(
+    forgotPassword,
+    expired ? { error: 'Tautan atur ulang sudah kedaluwarsa atau sudah dipakai. Minta tautan baru di bawah.' } : initialState,
+  );
 
   return (
     <Card className="w-full max-w-md bg-white dark:bg-slate-900/80">

@@ -8,5 +8,5 @@ export default async function ProjectsPage({ searchParams }: { searchParams: { q
   if (!user) redirect('/login');
 
   const [projects, tasks] = await Promise.all([getProjects(user.id), getTasks(user.id, { activeOnly: true })]);
-  return <ProjectsClient initialProjects={projects} tasks={tasks} initialQ={searchParams.q ?? ''} />;
+  return <ProjectsClient initialProjects={projects} tasks={tasks} initialQ={searchParams.q ?? ''} key={searchParams.q ?? ''} />;
 }

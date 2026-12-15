@@ -224,7 +224,7 @@ create policy "own habit logs" on public.habit_logs for all using ((select auth.
   and exists (select 1 from public.habits h where h.id = habit_id and h.user_id = (select auth.uid()))
 );
 
--- Purge sampah task setiap tanggal 1, 00:30 — floor = awal bulan now - 4 bulan
+-- Purge sampah task setiap tanggal 1, 00:30 UTC (07:30 WIB) — floor = awal bulan WIB (now - 4 bulan)
 -- (5 bulan termasuk bulan ini, ikut window Analitik — sama dengan retentionFloor() di apps/web/lib/task-retention.ts).
 -- pg_cron wajib di-enable dulu di Dashboard Supabase; kalau belum, blok ini dilewati tanpa menggagalkan file.
 do $cron$ begin
@@ -240,7 +240,8 @@ do $cron$ begin
     '30 0 1 * *',
     $job$ delete from public.tasks
        where deleted_at is not null
-         and deleted_at < date_trunc('month', now() - interval '4 months'); $job$
+         and deleted_at < (date_trunc('month', (now() at time zone 'Asia/Jakarta') - interval '4 months')
+                           at time zone 'Asia/Jakarta'); $job$
   );
 exception when others then
   raise notice 'cron schedule lewati — aktifkan pg_cron di Dashboard: %', sqlerrm;
