@@ -26,7 +26,7 @@ export async function saveNote(note: Note): Promise<{ ok: boolean; error?: strin
     );
     if (invalid) return { ok: false, error: invalid };
     const userId = await requireUser();
-    const err = await saveOwned(createClient(), 'notes', note.id, userId, toNoteRow(userId, note));
+    const err = await saveOwned(await createClient(), 'notes', note.id, userId, toNoteRow(userId, note));
     if (err) return { ok: false, error: err };
     refresh();
     return { ok: true };
@@ -38,7 +38,7 @@ export async function saveNote(note: Note): Promise<{ ok: boolean; error?: strin
 export async function toggleNote(note: Note, field: 'pinned' | 'archived'): Promise<{ ok: boolean; error?: string }> {
   try {
     const userId = await requireUser();
-    const supabase = createClient();
+    const supabase = await createClient();
     const { error } = await supabase
       .from('notes')
       .update({ [field]: !note[field] })
@@ -55,7 +55,7 @@ export async function toggleNote(note: Note, field: 'pinned' | 'archived'): Prom
 export async function deleteNote(noteId: string): Promise<{ ok: boolean; error?: string }> {
   try {
     const userId = await requireUser();
-    const supabase = createClient();
+    const supabase = await createClient();
     const { error } = await supabase.from('notes').delete().eq('id', noteId).eq('user_id', userId);
     if (error) return { ok: false, error: error.message };
     refresh();
@@ -73,7 +73,7 @@ export async function deleteNote(noteId: string): Promise<{ ok: boolean; error?:
 export async function restoreNote(note: Note): Promise<{ ok: boolean; error?: string }> {
   try {
     const userId = await requireUser();
-    const { error } = await createClient().from('notes').insert({ id: note.id, ...toNoteRow(userId, note) });
+    const { error } = await (await createClient()).from('notes').insert({ id: note.id, ...toNoteRow(userId, note) });
     if (error) return { ok: false, error: error.message };
     refresh();
     return { ok: true };

@@ -18,7 +18,7 @@ export async function addHabit(name: string): Promise<{ ok: boolean; error?: str
     if (!name.trim()) return { ok: false, error: 'Nama kebiasaan wajib diisi.' };
     if (name.length > 80) return { ok: false, error: 'Nama kebiasaan maksimal 80 karakter.' };
     const userId = await requireUser();
-    const supabase = createClient();
+    const supabase = await createClient();
     const { error } = await supabase.from('habits').insert({ user_id: userId, name: name.trim(), frequency: 'daily' });
     if (error) return { ok: false, error: error.message };
     refresh();
@@ -31,7 +31,7 @@ export async function addHabit(name: string): Promise<{ ok: boolean; error?: str
 export async function deleteHabit(habitId: string): Promise<{ ok: boolean; error?: string }> {
   try {
     const userId = await requireUser();
-    const supabase = createClient();
+    const supabase = await createClient();
     const { error } = await supabase.from('habits').delete().eq('id', habitId).eq('user_id', userId);
     if (error) return { ok: false, error: error.message };
     refresh();
@@ -45,7 +45,7 @@ export async function deleteHabit(habitId: string): Promise<{ ok: boolean; error
 export async function toggleHabitToday(habitId: string, done: boolean): Promise<{ ok: boolean; error?: string }> {
   try {
     const userId = await requireUser();
-    const supabase = createClient();
+    const supabase = await createClient();
     const iso = isoWIB(); // WIB (GMT+7) — server UTC, jangan new Date() lokal
 
     if (done) {

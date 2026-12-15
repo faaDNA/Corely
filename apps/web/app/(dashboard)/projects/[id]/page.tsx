@@ -5,14 +5,15 @@ import { getUser } from '@/lib/auth';
 import { isUuid } from '@/lib/save-owned';
 import ProjectDetailClient from './client';
 
-export default async function ProjectDetailPage({ params }: { params: { id: string } }) {
+export default async function ProjectDetailPage(props: { params: Promise<{ id: string }> }) {
+  const { id } = await props.params;
   const user = await getUser();
   if (!user) redirect('/login');
 
   // ID asal-asalan di URL → Postgres error cast uuid (halaman error). Lewati query tugas, tampilkan "tidak ditemukan".
-  const valid = isUuid(params.id);
-  const [projects, tasks] = await Promise.all([getProjects(user.id), valid ? getProjectTasks(user.id, params.id) : []]);
-  const project = projects.find((p) => p.id === params.id);
+  const valid = isUuid(id);
+  const [projects, tasks] = await Promise.all([getProjects(user.id), valid ? getProjectTasks(user.id, id) : []]);
+  const project = projects.find((p) => p.id === id);
   if (!project) {
     return (
       <div className="space-y-4">

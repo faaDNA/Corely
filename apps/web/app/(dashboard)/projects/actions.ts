@@ -35,7 +35,7 @@ export async function saveProject(project: Project): Promise<{ ok: boolean; erro
     for (const u of [project.repoUrl, project.deployUrl]) {
       if (u && !isHttpUrl(u)) return { ok: false, error: 'URL harus diawali http:// atau https://.' };
     }
-    const err = await saveOwned(createClient(), 'projects', project.id, userId, toProjectRow(userId, project));
+    const err = await saveOwned(await createClient(), 'projects', project.id, userId, toProjectRow(userId, project));
     if (err) return { ok: false, error: err };
     refresh();
     return { ok: true };
@@ -47,7 +47,7 @@ export async function saveProject(project: Project): Promise<{ ok: boolean; erro
 export async function deleteProject(projectId: string): Promise<{ ok: boolean; error?: string }> {
   try {
     const userId = await requireUser();
-    const supabase = createClient();
+    const supabase = await createClient();
     const { error } = await supabase.from('projects').delete().eq('id', projectId).eq('user_id', userId);
     if (error) return { ok: false, error: error.message };
     refresh();

@@ -30,7 +30,7 @@ export async function saveBookmark(bookmark: Bookmark): Promise<{ ok: boolean; e
     const userId = await requireUser();
     // Dirender di <a href>: tolak javascript:/data: yang lolos z.string().url() di client.
     if (!isHttpUrl(bookmark.url)) return { ok: false, error: 'URL harus diawali http:// atau https://.' };
-    const err = await saveOwned(createClient(), 'bookmarks', bookmark.id, userId, toBookmarkRow(userId, bookmark));
+    const err = await saveOwned(await createClient(), 'bookmarks', bookmark.id, userId, toBookmarkRow(userId, bookmark));
     if (err) return { ok: false, error: err };
     refresh();
     return { ok: true };
@@ -42,7 +42,7 @@ export async function saveBookmark(bookmark: Bookmark): Promise<{ ok: boolean; e
 export async function toggleBookmark(bookmark: Bookmark): Promise<{ ok: boolean; error?: string }> {
   try {
     const userId = await requireUser();
-    const supabase = createClient();
+    const supabase = await createClient();
     const { error } = await supabase
       .from('bookmarks')
       .update({ favorite: !bookmark.favorite })
@@ -59,7 +59,7 @@ export async function toggleBookmark(bookmark: Bookmark): Promise<{ ok: boolean;
 export async function deleteBookmark(bookmarkId: string): Promise<{ ok: boolean; error?: string }> {
   try {
     const userId = await requireUser();
-    const supabase = createClient();
+    const supabase = await createClient();
     const { error } = await supabase.from('bookmarks').delete().eq('id', bookmarkId).eq('user_id', userId);
     if (error) return { ok: false, error: error.message };
     refresh();
@@ -74,7 +74,7 @@ export async function restoreBookmark(bookmark: Bookmark): Promise<{ ok: boolean
   try {
     const userId = await requireUser();
     if (!isHttpUrl(bookmark.url)) return { ok: false, error: 'URL harus diawali http:// atau https://.' };
-    const { error } = await createClient().from('bookmarks').insert({ id: bookmark.id, ...toBookmarkRow(userId, bookmark) });
+    const { error } = await (await createClient()).from('bookmarks').insert({ id: bookmark.id, ...toBookmarkRow(userId, bookmark) });
     if (error) return { ok: false, error: error.message };
     refresh();
     return { ok: true };
