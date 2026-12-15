@@ -7,6 +7,7 @@ import { requireUserId } from '@/lib/auth';
 import { toTaskRow } from '@/lib/mappers';
 import { isoWIB } from '@/lib/day';
 import { saveOwned } from '@/lib/save-owned';
+import { clock, firstError, isoDate, oneOf, tagList, text } from '@/lib/validate';
 
 // Satu sumber: lib/auth (getClaims, tanpa round trip Auth bila JWT asimetrik).
 const requireUser = requireUserId;
@@ -21,6 +22,17 @@ function refresh() {
 
 export async function saveTask(task: Task): Promise<{ ok: boolean; error?: string }> {
   try {
+    const invalid = firstError(
+      text('Judul', task.title, 120, true),
+      text('Deskripsi', task.description, 500),
+      oneOf('Status', task.status, ['TODO', 'COMPLETED']),
+      oneOf('Prioritas', task.priority, ['LOW', 'MEDIUM', 'HIGH']),
+      oneOf('Mode tanggal', task.dateMode, ['deadline', 'schedule']),
+      isoDate('Tanggal', task.dueDate),
+      clock('Jam', task.dueTime),
+      tagList('Tag', task.tags),
+    );
+    if (invalid) return { ok: false, error: invalid };
     const userId = await requireUser();
     const row = toTaskRow(userId, task);
     // Selesai tanpa tanggal selesai (mis. status diubah lewat form) → tetap masuk "selesai hari ini".

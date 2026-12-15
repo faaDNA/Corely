@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { requireUserId } from '@/lib/auth';
 import { toBookmarkRow } from '@/lib/mappers';
 import { saveOwned } from '@/lib/save-owned';
+import { firstError, tagList, text } from '@/lib/validate';
 import { isHttpUrl } from '@/lib/push-endpoint';
 
 // Satu sumber: lib/auth (getClaims, tanpa round trip Auth bila JWT asimetrik).
@@ -18,6 +19,14 @@ function refresh() {
 
 export async function saveBookmark(bookmark: Bookmark): Promise<{ ok: boolean; error?: string }> {
   try {
+    const invalid = firstError(
+      text('Judul', bookmark.title, 120, true),
+      text('Deskripsi', bookmark.description, 300),
+      text('Kategori', bookmark.category, 40, true),
+      text('URL', bookmark.url, 2000, true),
+      tagList('Tag', bookmark.tags),
+    );
+    if (invalid) return { ok: false, error: invalid };
     const userId = await requireUser();
     // Dirender di <a href>: tolak javascript:/data: yang lolos z.string().url() di client.
     if (!isHttpUrl(bookmark.url)) return { ok: false, error: 'URL harus diawali http:// atau https://.' };

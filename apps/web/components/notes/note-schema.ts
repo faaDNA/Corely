@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
 export const noteSchema = z.object({
-  title: z.string().min(1, 'Judul wajib diisi').max(120, 'Maksimal 120 karakter'),
+  title: z.string().trim().min(1, 'Judul wajib diisi').max(120, 'Maksimal 120 karakter'),
   content: z.string().max(5000, 'Maksimal 5000 karakter').optional(),
-  category: z.string().min(1, 'Kategori wajib diisi').max(40),
+  category: z.string().trim().min(1, 'Kategori wajib diisi').max(40),
   tags: z.string().optional(),
 });
 

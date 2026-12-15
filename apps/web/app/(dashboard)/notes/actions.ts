@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { requireUserId } from '@/lib/auth';
 import { toNoteRow } from '@/lib/mappers';
 import { saveOwned } from '@/lib/save-owned';
+import { firstError, tagList, text } from '@/lib/validate';
 
 // Satu sumber: lib/auth (getClaims, tanpa round trip Auth bila JWT asimetrik).
 const requireUser = requireUserId;
@@ -17,6 +18,13 @@ function refresh() {
 
 export async function saveNote(note: Note): Promise<{ ok: boolean; error?: string }> {
   try {
+    const invalid = firstError(
+      text('Judul', note.title, 120, true),
+      text('Isi catatan', note.content, 50_000),
+      text('Kategori', note.category, 40, true),
+      tagList('Tag', note.tags),
+    );
+    if (invalid) return { ok: false, error: invalid };
     const userId = await requireUser();
     const err = await saveOwned(createClient(), 'notes', note.id, userId, toNoteRow(userId, note));
     if (err) return { ok: false, error: err };

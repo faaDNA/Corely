@@ -175,6 +175,7 @@ export function HabitsClient({ initialHabits, today }: { initialHabits: Habit[];
             <input
               id="habit-name"
               value={name}
+              maxLength={80}
               onChange={(e) => setName(e.target.value)}
               placeholder="Contoh: Baca 20 menit, Olahraga..."
               required

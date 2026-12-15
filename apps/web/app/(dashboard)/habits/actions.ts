@@ -16,6 +16,7 @@ function refresh() {
 export async function addHabit(name: string): Promise<{ ok: boolean; error?: string }> {
   try {
     if (!name.trim()) return { ok: false, error: 'Nama kebiasaan wajib diisi.' };
+    if (name.length > 80) return { ok: false, error: 'Nama kebiasaan maksimal 80 karakter.' };
     const userId = await requireUser();
     const supabase = createClient();
     const { error } = await supabase.from('habits').insert({ user_id: userId, name: name.trim(), frequency: 'daily' });

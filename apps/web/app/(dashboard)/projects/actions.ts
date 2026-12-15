@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { requireUserId } from '@/lib/auth';
 import { toProjectRow } from '@/lib/mappers';
 import { saveOwned } from '@/lib/save-owned';
+import { firstError, isoDate, tagList, text } from '@/lib/validate';
 import { isHttpUrl } from '@/lib/push-endpoint';
 
 const COLS = 'id, name, description, on_hold, archived, deadline, technologies, repo_url, deploy_url';
@@ -22,6 +23,13 @@ function refresh() {
 
 export async function saveProject(project: Project): Promise<{ ok: boolean; error?: string }> {
   try {
+    const invalid = firstError(
+      text('Nama', project.name, 120, true),
+      text('Deskripsi', project.description, 500),
+      isoDate('Tenggat', project.deadline),
+      tagList('Teknologi', project.technologies),
+    );
+    if (invalid) return { ok: false, error: invalid };
     const userId = await requireUser();
     // Dirender di <a href>: tolak javascript:/data: yang lolos z.string().url() di client.
     for (const u of [project.repoUrl, project.deployUrl]) {
