@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { ArrowLeft, Github, ExternalLink, Calendar, Cpu } from 'lucide-react';
 import { cn } from '@repo/ui';
 import type { Project, Task } from '@repo/types';
@@ -21,10 +20,9 @@ export default function ProjectDetailClient({
   projects: Project[];
   tasks: Task[];
 }) {
-  const router = useRouter();
   const [tasks, setTasks] = useState(initialTasks);
 
-  // Sinkron ulang saat server kirim data baru (router.refresh) — ganti ID sementara dengan UUID asli.
+  // Sinkron ulang saat server kirim data baru (revalidatePath di server action).
   useEffect(() => setTasks(initialTasks), [initialTasks]);
 
   const pct = projectProgress(project, tasks);
@@ -84,7 +82,6 @@ export default function ProjectDetailClient({
         projects={[project, ...others]}
         tasks={tasks}
         setTasks={setTasks}
-        onChanged={() => router.refresh()}
       />
     </div>
   );

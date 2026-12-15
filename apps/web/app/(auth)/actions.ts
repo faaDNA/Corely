@@ -1,10 +1,8 @@
 'use server';
 
-import { cookies, headers } from 'next/headers';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-
-const DUMMY = 'pd_session';
 
 /** Bentuk balik semua action auth untuk useFormState. */
 export type AuthState = { error?: string; message?: string; at?: number };
@@ -30,14 +28,6 @@ function idError(msg?: string) {
   if (m.includes('email not confirmed')) return 'Email belum dikonfirmasi. Cek kotak masuk.';
   if (m.includes('rate limit')) return 'Terlalu banyak percobaan. Coba lagi nanti.';
   return msg ?? 'Terjadi kesalahan. Coba lagi.';
-}
-
-function clearDummy() {
-  try {
-    cookies().delete(DUMMY);
-  } catch {
-    // Server Component tidak bisa hapus cookie — abaikan.
-  }
 }
 
 export async function login(_prev: unknown, formData: FormData): Promise<AuthState> {
@@ -86,31 +76,18 @@ export async function register(_prev: unknown, formData: FormData): Promise<Auth
 export async function logout() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (url) await createClient().auth.signOut();
-  clearDummy();
   redirect('/login');
 }
 
-/** ponytail: OAuth Google — butuh provider di Supabase + redirect URI. */
+/** OAuth Google — butuh provider Google aktif di Supabase + redirect URI /auth/callback. */
 export async function googleLogin() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  if (url) {
-    const supabase = createClient();
-    const { data, error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: `${await getOrigin()}/auth/callback` },
-    });
-    if (error) redirect('/login');
-    if (data.url) redirect(data.url);
-    return;
-  }
-  // Mode dummy tanpa env.
-  cookies().set(DUMMY, 'dummy-session', {
-    httpOnly: true,
-    sameSite: 'lax',
-    path: '/',
-    maxAge: 60 * 60 * 24 * 7,
+  const supabase = createClient();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: `${await getOrigin()}/auth/callback` },
   });
-  redirect('/dashboard');
+  if (error || !data.url) redirect('/login');
+  redirect(data.url);
 }
 
 /** Kirim email reset password — dipakai via useFormState. */

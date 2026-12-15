@@ -12,7 +12,8 @@ import { projectSchema, type ProjectFormValues } from './project-schema';
 interface Props {
   open: boolean;
   initial?: Project | null;
-  onSubmit: (values: ProjectFormValues) => void;
+  /** Async: modal tetap terbuka sampai selesai; induk menutupnya hanya bila simpan berhasil. */
+  onSubmit: (values: ProjectFormValues) => void | Promise<void>;
   onClose: () => void;
 }
 
@@ -35,7 +36,7 @@ export function ProjectFormModal({ open, initial, onSubmit, onClose }: Props) {
     register,
     handleSubmit,
     reset,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm<ProjectFormValues>({ resolver: zodResolver(projectSchema), defaultValues: defaults(initial) });
 
   useEffect(() => {
@@ -100,7 +101,7 @@ export function ProjectFormModal({ open, initial, onSubmit, onClose }: Props) {
 
         <div className="mt-6 flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>Batal</Button>
-          <Button type="submit">{initial ? 'Simpan Perubahan' : 'Tambah Proyek'}</Button>
+          <Button type="submit" disabled={isSubmitting}>{isSubmitting ? 'Menyimpan…' : initial ? 'Simpan Perubahan' : 'Tambah Proyek'}</Button>
         </div>
       </form>
     </Dialog>

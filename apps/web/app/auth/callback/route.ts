@@ -9,6 +9,7 @@ export async function GET(req: NextRequest) {
   const next = searchParams.get('next') ?? '/dashboard';
 
   let res = NextResponse.next({ request: { headers: req.headers } });
+  let failed = false;
 
   if (code) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -22,11 +23,14 @@ export async function GET(req: NextRequest) {
           },
         },
       });
-      await supabase.auth.exchangeCodeForSession(code);
+      const { error } = await supabase.auth.exchangeCodeForSession(code);
+      failed = !!error;
     }
   }
 
-  const dest = `${origin}${next.startsWith('/') ? next : '/dashboard'}`;
+  // Kode kedaluwarsa/dipakai ulang → jangan antar ke form reset tanpa sesi (error baru muncul saat kirim).
+  const target = failed ? (next === '/reset-password' ? '/forgot-password?expired=1' : '/login') : next.startsWith('/') ? next : '/dashboard';
+  const dest = `${origin}${target}`;
   const redirectRes = NextResponse.redirect(dest);
   res.cookies.getAll().forEach((c) => redirectRes.cookies.set(c));
   return redirectRes;

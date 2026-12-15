@@ -26,7 +26,6 @@ apps/web            Next.js app (App Router)
   lib/supabase/     client.ts (browser), server.ts (server), service.ts (service role)
 packages/ui         komponen bersama (@repo/ui)
 packages/types      tipe bersama (@repo/types)
-packages/config     konfigurasi bersama
 supabase/migrations/schema.sql   skema database (idempotent)
 ```
 

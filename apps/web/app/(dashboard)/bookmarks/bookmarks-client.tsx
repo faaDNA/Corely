@@ -38,7 +38,7 @@ export function BookmarksClient({
     initial?: Bookmark | null;
   }>({ open: false });
 
-  // Sinkron ulang saat server kirim data baru (revalidatePath di server action) — ganti ID sementara dengan UUID asli.
+  // Sinkron ulang saat server kirim data baru (revalidatePath di server action).
   useEffect(() => setBookmarks(initialBookmarks), [initialBookmarks]);
 
   const filtered = useMemo(() => {
@@ -61,7 +61,7 @@ export function BookmarksClient({
 
   async function handleFormSubmit(values: BookmarkFormValues) {
     const payload: Bookmark = {
-      id: modal.initial?.id ?? `b-${Date.now()}`,
+      id: modal.initial?.id ?? crypto.randomUUID(),
       title: values.title,
       url: values.url,
       description: values.description || undefined,
@@ -74,8 +74,7 @@ export function BookmarksClient({
         : undefined,
       favorite: modal.initial?.favorite,
     };
-    setModal({ open: false });
-    const backup = bookmarks;
+    const before = modal.initial;
     if (modal.initial)
       setBookmarks((prev) =>
         prev.map((b) => (b.id === modal.initial!.id ? payload : b)),
@@ -84,12 +83,15 @@ export function BookmarksClient({
 
     const res = await saveBookmark(payload);
     if (!res.ok) {
-      // Rollback: tanpa ini item "hantu" ber-ID sementara tertinggal dan error bila diklik.
-      setBookmarks(backup);
+      // Rollback hanya item ini: versi lama kembali, item baru dibuang.
+      setBookmarks((prev) =>
+        before ? prev.map((b) => (b.id === before.id ? before : b)) : prev.filter((b) => b.id !== payload.id),
+      );
       toast(res.error ?? "Gagal menyimpan bookmark.", "error");
       return;
     }
-    toast(modal.initial ? "Bookmark diperbarui." : "Bookmark ditambahkan.");
+    setModal({ open: false });
+    toast(before ? "Bookmark diperbarui." : "Bookmark ditambahkan.");
   }
 
   async function handleToggle(b: Bookmark) {
@@ -99,21 +101,20 @@ export function BookmarksClient({
     const res = await toggleBookmark(b);
     if (!res.ok) {
       toast(res.error ?? "Gagal memperbarui bookmark.", "error");
-      setBookmarks(initialBookmarks);
+      setBookmarks((prev) => prev.map((x) => (x.id === b.id ? b : x)));
       return;
     }
   }
 
   /** Hapus langsung tanpa dialog; "Urungkan" di toast memasukkan ulang bookmark yang sama. */
   async function removeItem(id: string) {
-    const backup = bookmarks;
     const bookmark = bookmarks.find((b) => b.id === id);
     if (!bookmark) return;
     setBookmarks((prev) => prev.filter((b) => b.id !== id));
     const res = await deleteBookmark(id);
     if (!res.ok) {
       toast(res.error ?? "Gagal menghapus bookmark.", "error");
-      setBookmarks(backup);
+      setBookmarks((prev) => (prev.some((b) => b.id === id) ? prev : [bookmark, ...prev]));
       return;
     }
     toast("Bookmark dihapus.", "success", {

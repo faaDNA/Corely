@@ -46,12 +46,13 @@ function deriveItems(tasks: Task[], projects: Project[]): EventItem[] {
   return [...fromTasks, ...fromProjects];
 }
 
-export function CalendarClient({ tasks, projects }: { tasks: Task[]; projects: Project[] }) {
+// today dari server (WIB): new Date() saat render beda antara server UTC dan browser 00–07 WIB → hydration error.
+export function CalendarClient({ tasks, projects, today }: { tasks: Task[]; projects: Project[]; today: string }) {
   const items = useMemo(() => deriveItems(tasks, projects), [tasks, projects]);
   const [view, setView] = useState<ViewMode>('month');
   // cursor = satu tanggal di dalam periode yang tampil (bulan/minggu/hari), bukan selalu tanggal 1
-  const [cursor, setCursor] = useState(() => new Date());
-  const [selected, setSelected] = useState(() => toISO(new Date()));
+  const [cursor, setCursor] = useState(() => fromISO(today));
+  const [selected, setSelected] = useState(today);
 
   const monthLabel = cursor.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
   const weekStart = useMemo(() => weekStartOf(cursor), [cursor]);

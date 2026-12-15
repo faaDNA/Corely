@@ -46,20 +46,10 @@ export function NotesClient({
     open: false,
   });
 
-  useEffect(() => {
-    if (initialQ) {
-      setQ(initialQ);
-      const m = initialNotes.find((n) =>
-        n.title.toLowerCase().includes(initialQ.toLowerCase()),
-      );
-      if (m) {
-        setSelectedId(m.id);
-        if (m.archived) setShowArchived(true);
-      }
-    }
-  }, [initialQ, initialNotes]);
+  // ?q= baru dari pencarian global → page me-remount komponen ini (key={q}), state awal di atas yang memilih catatan.
+  // Dulu efek di sini juga bergantung pada initialNotes → kotak cari & pilihan melompat balik tiap simpan.
 
-  // Sinkron ulang saat server kirim data baru (revalidatePath di server action) — ganti ID sementara dengan UUID asli.
+  // Sinkron ulang saat server kirim data baru (revalidatePath di server action).
   useEffect(() => {
     setNotes(initialNotes);
     setSelectedId((prev) =>
@@ -102,7 +92,7 @@ export function NotesClient({
 
   async function handleFormSubmit(values: NoteFormValues) {
     const payload: Note = {
-      id: modal.initial?.id ?? `n-${Date.now()}`,
+      id: modal.initial?.id ?? crypto.randomUUID(),
       title: values.title,
       content: modal.initial?.content ?? values.content ?? "",
       category: values.category,
@@ -116,13 +106,10 @@ export function NotesClient({
       archived: modal.initial?.archived,
       updatedAt: toISO(new Date()),
     };
-    setModal({ open: false });
-    const backup = notes;
+    const before = modal.initial;
     const prevSelected = selectedId;
-    if (modal.initial)
-      setNotes((prev) =>
-        prev.map((n) => (n.id === modal.initial!.id ? payload : n)),
-      );
+    if (before)
+      setNotes((prev) => prev.map((n) => (n.id === before.id ? payload : n)));
     else {
       setNotes((prev) => [payload, ...prev]);
       setSelectedId(payload.id);
@@ -130,13 +117,16 @@ export function NotesClient({
 
     const res = await saveNote(payload);
     if (!res.ok) {
-      // Rollback: tanpa ini catatan "hantu" ber-ID sementara tertinggal dan error bila diklik.
-      setNotes(backup);
+      // Rollback hanya item ini: versi lama kembali, catatan baru dibuang.
+      setNotes((prev) =>
+        before ? prev.map((n) => (n.id === before.id ? before : n)) : prev.filter((n) => n.id !== payload.id),
+      );
       setSelectedId(prevSelected);
       toast(res.error ?? "Gagal menyimpan catatan.", "error");
       return;
     }
-    toast(modal.initial ? "Catatan diperbarui." : "Catatan ditambahkan.");
+    setModal({ open: false });
+    toast(before ? "Catatan diperbarui." : "Catatan ditambahkan.");
   }
 
   /** true = tersimpan di server. State baru diubah setelah ok, supaya draft di panel tidak hilang saat gagal. */
@@ -167,14 +157,13 @@ export function NotesClient({
     const res = await toggleNote(note, flag);
     if (!res.ok) {
       toast(res.error ?? "Gagal memperbarui catatan.", "error");
-      setNotes(notes);
+      setNotes((prev) => prev.map((n) => (n.id === id ? note : n)));
       return;
     }
   }
 
   /** Hapus langsung tanpa dialog; "Urungkan" di toast memasukkan ulang catatan yang sama. */
   async function removeItem(id: string) {
-    const backup = notes;
     const note = notes.find((n) => n.id === id);
     if (!note) return;
     setNotes((prev) => prev.filter((n) => n.id !== id));
@@ -182,7 +171,7 @@ export function NotesClient({
     const res = await deleteNote(id);
     if (!res.ok) {
       toast(res.error ?? "Gagal menghapus catatan.", "error");
-      setNotes(backup);
+      setNotes((prev) => (prev.some((n) => n.id === id) ? prev : [note, ...prev]));
       return;
     }
     toast("Catatan dihapus.", "success", {

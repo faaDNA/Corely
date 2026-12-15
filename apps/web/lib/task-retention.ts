@@ -3,23 +3,29 @@ import type { Task } from '@repo/types';
 /** Window retensi = bulan yang ditampilkan analitik (5 bulan terakhir, termasuk bulan ini). */
 export const RETENTION_MONTHS = 5;
 
-/** Awal bulan paling awal yang masih disimpan. Sampah sebelum ini → purge permanen. */
-export function retentionFloor(now: Date = new Date()): Date {
-  return new Date(now.getFullYear(), now.getMonth() - (RETENTION_MONTHS - 1), 1);
+const WIB_MS = 7 * 3_600_000;
+
+/** Tanggal WIB 'YYYY-MM-DD' dari Date/ISO timestamp. Server jalan di UTC → jangan pakai getter lokal. */
+function wibDay(at: Date): string {
+  return new Date(at.getTime() + WIB_MS).toISOString().slice(0, 10);
 }
 
-/** Tanggal lokal YYYY-MM-DD — hindari geser UTC pada `toISOString`. */
-function localISO(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const da = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${da}`;
+/** Awal bulan (WIB) paling awal yang masih disimpan, 'YYYY-MM-01'. Sampah sebelum ini → purge permanen. */
+export function retentionFloor(now: Date = new Date()): string {
+  const [y, m] = wibDay(now).split('-').map(Number);
+  const idx = y * 12 + (m - 1) - (RETENTION_MONTHS - 1);
+  return `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, '0')}-01`;
 }
 
-/** Buang permanen task sampah yang sudah keluar window bulan. Ini pengganti cron di backend. */
+/** deletedAt bisa timestamptz (dari DB) atau 'YYYY-MM-DD' (optimistik di client) → hari WIB. */
+function deletedDay(v: string): string {
+  return v.length > 10 ? wibDay(new Date(v)) : v;
+}
+
+/** Buang task sampah yang sudah keluar window bulan (cermin job pg_cron di schema.sql). */
 export function purgeExpired(tasks: Task[], now: Date = new Date()): Task[] {
-  const floor = localISO(retentionFloor(now)); // deletedAt disimpan YYYY-MM-DD → banding string aman lintas TZ
-  return tasks.filter((t) => !t.deletedAt || t.deletedAt.slice(0, 10) >= floor);
+  const floor = retentionFloor(now);
+  return tasks.filter((t) => !t.deletedAt || deletedDay(t.deletedAt) >= floor);
 }
 
 /** Task yang masih "hidup" di tampilan kerja — bukan sampah, belum ter-purge. */

@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bell, BellOff, Loader2, Send } from 'lucide-react';
 import { cn } from '@repo/ui';
 import { vapidKeyToBytes } from '@/lib/vapid';
 import { removePushSubscription, savePushSubscription, sendTestNotification } from '@/app/(dashboard)/push-actions';
 import { toast } from '@/components/toast';
+import { useDismiss } from '@/components/use-dismiss';
 
 export function NotificationsBell() {
   const [supported, setSupported] = useState(false);
@@ -13,6 +14,8 @@ export function NotificationsBell() {
   const [subscribed, setSubscribed] = useState(false);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+  useDismiss(open, useCallback(() => setOpen(false), []), boxRef);
 
   useEffect(() => {
     const ok = typeof Notification !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window;
@@ -72,7 +75,9 @@ export function NotificationsBell() {
       if (sub) {
         const endpoint = sub.endpoint;
         await sub.unsubscribe();
-        await removePushSubscription(endpoint);
+        const res = await removePushSubscription(endpoint);
+        // Browser sudah berhenti langganan; data server tertinggal tidak fatal (endpoint mati dibersihkan saat kirim).
+        if (!res.ok) console.warn('removePushSubscription:', res.error);
       }
       setSubscribed(false);
       toast('Notifikasi dimatikan untuk perangkat ini.');
@@ -95,9 +100,11 @@ export function NotificationsBell() {
   const blocked = permission === 'denied';
 
   return (
-    <div className="relative">
+    <div ref={boxRef} className="relative">
       <button
         type="button"
+        aria-expanded={open}
+        aria-haspopup="dialog"
         aria-label={subscribed ? 'Notifikasi aktif' : blocked ? 'Notifikasi diblokir' : 'Notifikasi mati'}
         onClick={() => setOpen((v) => !v)}
         className={cn(

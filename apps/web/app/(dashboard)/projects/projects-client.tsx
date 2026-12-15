@@ -21,7 +21,7 @@ export function ProjectsClient({ initialProjects, tasks, initialQ = '' }: { init
   const [modal, setModal] = useState<{ open: boolean; initial?: Project | null }>({ open: false });
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
 
-  // Sinkron ulang saat server kirim data baru (revalidatePath di server action) — ganti ID sementara dengan UUID asli.
+  // Sinkron ulang saat server kirim data baru (revalidatePath di server action).
   useEffect(() => setProjects(initialProjects), [initialProjects]);
 
   const withStatus = useMemo(
@@ -63,7 +63,7 @@ export function ProjectsClient({ initialProjects, tasks, initialQ = '' }: { init
     const res = await saveProject(payload);
     if (!res.ok) {
       toast(res.error ?? 'Gagal mengubah status proyek.', 'error');
-      setProjects(initialProjects);
+      setProjects((prev) => prev.map((x) => (x.id === p.id ? p : x)));
       return;
     }
     toast(flag === 'onHold' ? (on ? 'Proyek dijeda.' : 'Proyek dilanjutkan.') : on ? 'Proyek diarsipkan.' : 'Proyek dikeluarkan dari arsip.');
@@ -71,7 +71,7 @@ export function ProjectsClient({ initialProjects, tasks, initialQ = '' }: { init
 
   async function handleFormSubmit(values: ProjectFormValues) {
     const payload: Project = {
-      id: modal.initial?.id ?? `new-${Date.now()}`,
+      id: modal.initial?.id ?? crypto.randomUUID(),
       name: values.name,
       description: values.description || undefined,
       onHold: modal.initial?.onHold,
@@ -81,29 +81,28 @@ export function ProjectsClient({ initialProjects, tasks, initialQ = '' }: { init
       repoUrl: values.repoUrl || undefined,
       deployUrl: values.deployUrl || undefined,
     };
-    setModal({ open: false });
-    const optimistic = modal.initial
-      ? projects.map((p) => (p.id === modal.initial!.id ? payload : p))
-      : [...projects, payload];
-    setProjects(optimistic);
+    const before = modal.initial;
+    setProjects((prev) => (before ? prev.map((p) => (p.id === before.id ? payload : p)) : [...prev, payload]));
     const res = await saveProject(payload);
     if (!res.ok) {
       toast(res.error ?? 'Gagal menyimpan proyek.', 'error');
-      setProjects(initialProjects);
+      setProjects((prev) => (before ? prev.map((p) => (p.id === before.id ? before : p)) : prev.filter((p) => p.id !== payload.id)));
       return;
     }
-    toast(modal.initial ? 'Proyek diperbarui.' : 'Proyek ditambahkan.');
+    setModal({ open: false });
+    toast(before ? 'Proyek diperbarui.' : 'Proyek ditambahkan.');
   }
 
   async function confirmDelete() {
     if (!pendingDelete) return;
     const id = pendingDelete;
     setPendingDelete(null);
+    const removed = projects.find((p) => p.id === id);
     setProjects((prev) => prev.filter((p) => p.id !== id));
     const res = await deleteProject(id);
     if (!res.ok) {
       toast(res.error ?? 'Gagal menghapus proyek.', 'error');
-      setProjects(initialProjects);
+      if (removed) setProjects((prev) => [...prev, removed]);
       return;
     }
     toast('Proyek dihapus.');

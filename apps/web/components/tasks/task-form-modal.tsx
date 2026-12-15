@@ -15,7 +15,8 @@ interface Props {
   initial?: Task | null;
   defaultProjectId?: string;
   projects: Project[];
-  onSubmit: (values: TaskFormValues) => void;
+  /** Async: modal tetap terbuka sampai selesai; induk menutupnya hanya bila simpan berhasil. */
+  onSubmit: (values: TaskFormValues) => void | Promise<void>;
   onClose: () => void;
 }
 
@@ -34,7 +35,7 @@ export function TaskFormModal({ open, initial, defaultProjectId, projects, onSub
     handleSubmit,
     reset,
     watch,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm<TaskFormValues>({
     resolver: zodResolver(taskSchema),
     defaultValues: {
@@ -179,7 +180,7 @@ export function TaskFormModal({ open, initial, defaultProjectId, projects, onSub
 
         <div className="mt-6 flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>Batal</Button>
-          <Button type="submit">{initial ? 'Simpan Perubahan' : 'Tambah Tugas'}</Button>
+          <Button type="submit" disabled={isSubmitting}>{isSubmitting ? 'Menyimpan…' : initial ? 'Simpan Perubahan' : 'Tambah Tugas'}</Button>
         </div>
       </form>
     </Dialog>

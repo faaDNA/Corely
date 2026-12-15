@@ -7,6 +7,7 @@ import { Button, cn } from '@repo/ui';
 import type { Habit } from '@repo/types';
 import { addHabit, deleteHabit, toggleHabitToday } from './actions';
 import { toast } from '@/components/toast';
+import { fromISO } from '@/lib/calendar-range';
 
 // Nilai frekuensi di DB tetap ('daily'); ini cuma label tampilan. Nilai tak dikenal → apa adanya.
 const FREQUENCY_LABELS: Record<string, string> = { daily: 'Harian', weekly: 'Mingguan', monthly: 'Bulanan' };
@@ -16,7 +17,8 @@ function isoDay(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export function HabitsClient({ initialHabits }: { initialHabits: Habit[] }) {
+// today dari server (WIB) — hindari hydration error 00–07 WIB (server UTC).
+export function HabitsClient({ initialHabits, today }: { initialHabits: Habit[]; today: string }) {
   const [habits, setHabits] = useState(initialHabits);
   const [name, setName] = useState('');
   const [open, setOpen] = useState(false);
@@ -28,7 +30,6 @@ export function HabitsClient({ initialHabits }: { initialHabits: Habit[] }) {
 
   async function handleToggle(h: Habit) {
     const next = !h.completedToday;
-    const today = isoDay(new Date());
     // Optimistic: flip flag, streak lokal, dan sel heatmap hari ini.
     setHabits((prev) =>
       prev.map((x) => {
@@ -48,7 +49,7 @@ export function HabitsClient({ initialHabits }: { initialHabits: Habit[] }) {
     const res = await toggleHabitToday(h.id, next);
     if (!res.ok) {
       toast(res.error ?? 'Gagal memperbarui kebiasaan.', 'error');
-      setHabits(initialHabits);
+      setHabits((prev) => prev.map((x) => (x.id === h.id ? h : x)));
       return;
     }
   }
@@ -74,20 +75,20 @@ export function HabitsClient({ initialHabits }: { initialHabits: Habit[] }) {
   async function confirmDelete() {
     if (!pendingDelete) return;
     const id = pendingDelete;
-    const backup = habits;
+    const removed = habits.find((h) => h.id === id);
     setHabits((prev) => prev.filter((h) => h.id !== id));
     setPendingDelete(null);
     const res = await deleteHabit(id);
     if (!res.ok) {
       toast(res.error ?? 'Gagal menghapus kebiasaan.', 'error');
-      setHabits(backup);
+      if (removed) setHabits((prev) => [...prev, removed]);
       return;
     }
     toast('Kebiasaan dihapus.');
   }
 
   const days = Array.from({ length: 14 }, (_, i) => {
-    const d = new Date();
+    const d = fromISO(today);
     d.setDate(d.getDate() - (13 - i));
     return { label: String(d.getDate()).padStart(2, '0'), iso: isoDay(d) };
   });
@@ -174,6 +175,7 @@ export function HabitsClient({ initialHabits }: { initialHabits: Habit[] }) {
             <input
               id="habit-name"
               value={name}
+              maxLength={80}
               onChange={(e) => setName(e.target.value)}
               placeholder="Contoh: Baca 20 menit, Olahraga..."
               required

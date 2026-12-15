@@ -1,10 +1,11 @@
 import { z } from 'zod';
+import { isHttpUrl } from '@/lib/push-endpoint';
 
 export const bookmarkSchema = z.object({
-  title: z.string().min(1, 'Judul wajib diisi').max(120, 'Maksimal 120 karakter'),
-  url: z.string().url('URL tidak valid'),
+  title: z.string().trim().min(1, 'Judul wajib diisi').max(120, 'Maksimal 120 karakter'),
+  url: z.string().url('URL tidak valid').refine(isHttpUrl, 'URL harus diawali http:// atau https://'),
   description: z.string().max(300, 'Maksimal 300 karakter').optional(),
-  category: z.string().min(1, 'Kategori wajib diisi').max(40),
+  category: z.string().trim().min(1, 'Kategori wajib diisi').max(40),
   tags: z.string().optional(),
 });
 
