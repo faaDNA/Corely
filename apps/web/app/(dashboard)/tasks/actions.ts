@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import type { Task } from '@repo/types';
 import { createClient } from '@/lib/supabase/server';
 import { requireUserId } from '@/lib/auth';
-import { getTasks, toTaskRow } from '@/lib/mappers';
+import { toTaskRow } from '@/lib/mappers';
 import { isoWIB } from '@/lib/day';
 
 const COLS =
@@ -79,15 +79,6 @@ export async function deleteTask(taskId: string): Promise<{ ok: boolean; error?:
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'Gagal menghapus tugas.' };
-  }
-}
-
-export async function fetchTasks(): Promise<Task[]> {
-  try {
-    const userId = await requireUser();
-    return await getTasks(userId);
-  } catch {
-    return [];
   }
 }
 

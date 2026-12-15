@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import type { Project } from '@repo/types';
 import { createClient } from '@/lib/supabase/server';
 import { requireUserId } from '@/lib/auth';
-import { getProjects, toProjectRow } from '@/lib/mappers';
+import { toProjectRow } from '@/lib/mappers';
 import { isHttpUrl } from '@/lib/push-endpoint';
 
 const COLS = 'id, name, description, on_hold, archived, deadline, technologies, repo_url, deploy_url';
@@ -56,14 +56,5 @@ export async function deleteProject(projectId: string): Promise<{ ok: boolean; e
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'Gagal menghapus proyek.' };
-  }
-}
-
-export async function fetchProjects(): Promise<Project[]> {
-  try {
-    const userId = await requireUser();
-    return await getProjects(userId);
-  } catch {
-    return [];
   }
 }

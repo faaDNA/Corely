@@ -7,3 +7,7 @@ allowBuilds:
 
 onlyBuiltDependencies:
   - unrs-resolver
+
+# postcss bawaan next@14 (8.4.31) punya advisory high; paksa versi terpatch.
+overrides:
+  postcss: ^8.5.28
