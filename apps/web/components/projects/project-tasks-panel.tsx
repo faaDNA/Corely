@@ -140,6 +140,7 @@ export function ProjectTasksPanel({ projectId, projectName, projects, tasks, set
             <span className="ml-2 text-blue-600 dark:text-blue-400">{t.dueDate ? humanDateTime(t.dueDate, isoWIB(), t.dueTime) : ''}</span>
           )}
           {t.dateMode !== 'schedule' && t.dueDate && <span className="ml-2 text-amber-600 dark:text-amber-400">{humanDate(t.dueDate, isoWIB())}</span>}
+          {t.description && <span className="mt-0.5 block whitespace-pre-line text-slate-500 dark:text-slate-400">{t.description}</span>}
         </span>
         <span className={cn('shrink-0 rounded border px-1.5 py-0.5 text-[10px]', PRIORITY_BADGE[t.priority])}>{priorityLabel(t.priority)}</span>
         <span className="-my-1.5 flex shrink-0 gap-1 transition group-focus-within:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100">
