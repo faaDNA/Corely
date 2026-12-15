@@ -21,8 +21,10 @@ self.addEventListener('notificationclick', (event) => {
   const url = (event.notification.data && event.notification.data.url) || '/dashboard';
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      // Tab Corely sudah terbuka → pindahkan ke halaman tujuan lalu fokus (bukan sekadar fokus).
       for (const c of list) {
-        if ('focus' in c) return c.focus();
+        // navigate() ditolak untuk tab yang belum dikontrol SW → cukup fokus.
+        if ('focus' in c) return c.navigate(url).then((w) => (w || c).focus(), () => c.focus());
       }
       return clients.openWindow(url);
     })
