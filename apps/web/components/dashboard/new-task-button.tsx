@@ -15,7 +15,7 @@ export function NewTaskButton({ projects }: { projects: Project[] }) {
   async function submit(values: TaskFormValues) {
     setOpen(false);
     const payload: Task = {
-      id: `new-${Date.now()}`,
+      id: crypto.randomUUID(),
       title: values.title,
       description: values.description || undefined,
       status: 'TODO',

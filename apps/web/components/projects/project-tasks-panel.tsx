@@ -19,13 +19,12 @@ const PRIORITY_BADGE: Record<string, string> = {
 };
 
 /** Tugas milik satu proyek. State diangkat dari halaman detail agar progress header ikut update (ponytail: global store saat backend ada). */
-export function ProjectTasksPanel({ projectId, projectName, projects, tasks, setTasks, onChanged }: {
+export function ProjectTasksPanel({ projectId, projectName, projects, tasks, setTasks }: {
   projectId: string;
   projectName: string;
   projects: Project[];
   tasks: Task[];
   setTasks: Dispatch<SetStateAction<Task[]>>;
-  onChanged?: () => void;
 }) {
   const [modal, setModal] = useState<{ open: boolean; initial?: Task | null }>({ open: false });
 
@@ -46,7 +45,7 @@ export function ProjectTasksPanel({ projectId, projectName, projects, tasks, set
           : t
       )
     );
-    const res = await toggleTask(task);
+    const res = await toggleTask(id, next === 'COMPLETED');
     if (!res.ok) {
       setTasks((prev) => prev.map((t) => (t.id === id ? task : t)));
       toast(res.error ?? 'Gagal memperbarui tugas.', 'error');
@@ -58,7 +57,7 @@ export function ProjectTasksPanel({ projectId, projectName, projects, tasks, set
     // status tidak dari form — tugas baru selalu TODO, edit pertahankan status lama
     const status: TaskStatus = modal.initial?.status ?? 'TODO';
     const payload: Task = {
-      id: modal.initial?.id ?? `new-${Date.now()}`,
+      id: modal.initial?.id ?? crypto.randomUUID(),
       title: values.title,
       description: values.description || undefined,
       status,
@@ -72,6 +71,7 @@ export function ProjectTasksPanel({ projectId, projectName, projects, tasks, set
       completedAt: status === 'COMPLETED' ? modal.initial?.completedAt ?? toISO(new Date()) : undefined,
     };
     const stays = payload.projectId === projectId;
+    const before = modal.initial;
     setModal({ open: false });
     if (modal.initial) {
       setTasks((prev) =>
@@ -83,7 +83,11 @@ export function ProjectTasksPanel({ projectId, projectName, projects, tasks, set
     const res = await saveTask(payload);
     if (!res.ok) {
       toast(res.error ?? 'Gagal menyimpan tugas.', 'error');
-      onChanged?.(); // refresh menarik ulang data benar dari server
+      // Rollback hanya item ini: kembalikan versi lama (atau buang item baru).
+      setTasks((prev) => {
+        const rest = prev.filter((t) => t.id !== payload.id);
+        return before && before.projectId === projectId ? [...rest, before] : rest;
+      });
       return;
     }
     if (!stays) {
@@ -96,13 +100,12 @@ export function ProjectTasksPanel({ projectId, projectName, projects, tasks, set
 
   /** Hapus langsung tanpa dialog; "Urungkan" di toast memulihkannya (soft delete). */
   async function removeItem(id: string) {
-    const backup = tasks;
     const task = tasks.find((t) => t.id === id);
     if (!task) return;
     setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, deletedAt: toISO(new Date()) } : t)));
     const res = await deleteTask(id);
     if (!res.ok) {
-      setTasks(backup);
+      setTasks((prev) => prev.map((t) => (t.id === id ? task : t)));
       toast(res.error ?? 'Gagal menghapus tugas.', 'error');
       return;
     }
@@ -114,7 +117,8 @@ export function ProjectTasksPanel({ projectId, projectName, projects, tasks, set
     setTasks((prev) => (prev.some((t) => t.id === task.id) ? prev.map((t) => (t.id === task.id ? alive : t)) : [...prev, alive]));
     const res = await restoreTask(task.id);
     if (!res.ok) {
-      setTasks((prev) => prev.map((t) => (t.id === task.id ? task : t)));
+      // Gagal pulih → tetap terhapus (bukan muncul lagi seolah aktif).
+      setTasks((prev) => prev.map((t) => (t.id === task.id ? { ...task, deletedAt: toISO(new Date()) } : t)));
       toast(res.error ?? 'Gagal memulihkan tugas.', 'error');
       return;
     }

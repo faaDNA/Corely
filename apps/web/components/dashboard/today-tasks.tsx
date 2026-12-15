@@ -28,7 +28,7 @@ export function TodayTasks({ overdue, today, todayISO }: { overdue: Task[]; toda
   async function toggle(t: Task) {
     const current = statusOf(t);
     setStatus((s) => ({ ...s, [t.id]: current === 'COMPLETED' ? 'TODO' : 'COMPLETED' }));
-    const res = await toggleTask({ ...t, status: current });
+    const res = await toggleTask(t.id, current !== 'COMPLETED');
     if (!res.ok) {
       setStatus((s) => ({ ...s, [t.id]: current }));
       toast(res.error ?? 'Gagal memperbarui tugas.', 'error');

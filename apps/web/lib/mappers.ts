@@ -78,7 +78,8 @@ export function toTaskRow(userId: string, t: Task) {
     project_id: t.projectId ?? null,
     tags: t.tags ?? null,
     completed_at: t.completedAt ?? null,
-    deleted_at: t.deletedAt ?? null,
+    // deleted_at sengaja tidak ada: hapus/pulihkan hanya lewat deleteTask/restoreTask,
+    // supaya simpan dari tampilan basi tidak menghidupkan lagi tugas yang sudah dihapus.
   };
 }
 

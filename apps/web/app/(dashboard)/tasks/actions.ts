@@ -6,9 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { requireUserId } from '@/lib/auth';
 import { toTaskRow } from '@/lib/mappers';
 import { isoWIB } from '@/lib/day';
-
-const COLS =
-  'id, title, description, status, priority, due_date, due_time, date_mode, project_id, tags, completed_at, deleted_at';
+import { saveOwned } from '@/lib/save-owned';
 
 // Satu sumber: lib/auth (getClaims, tanpa round trip Auth bila JWT asimetrik).
 const requireUser = requireUserId;
@@ -24,19 +22,11 @@ function refresh() {
 export async function saveTask(task: Task): Promise<{ ok: boolean; error?: string }> {
   try {
     const userId = await requireUser();
-    const supabase = createClient();
     const row = toTaskRow(userId, task);
-    const exists = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(task.id);
-
-    if (exists) {
-      const { error } = await supabase.from('tasks').update(row).eq('id', task.id).eq('user_id', userId).select(COLS);
-      if (error) return { ok: false, error: error.message };
-      refresh();
-      return { ok: true };
-    }
-
-    const { error } = await supabase.from('tasks').insert(row);
-    if (error) return { ok: false, error: error.message };
+    // Selesai tanpa tanggal selesai (mis. status diubah lewat form) → tetap masuk "selesai hari ini".
+    row.completed_at = task.status === 'COMPLETED' ? (task.completedAt ?? isoWIB()) : null;
+    const err = await saveOwned(createClient(), 'tasks', task.id, userId, row, { activeOnly: true });
+    if (err) return { ok: false, error: err };
     refresh();
     return { ok: true };
   } catch (e) {
@@ -44,20 +34,19 @@ export async function saveTask(task: Task): Promise<{ ok: boolean; error?: strin
   }
 }
 
-export async function toggleTask(task: Task): Promise<{ ok: boolean; error?: string }> {
+/** Set status eksplisit (bukan membalik status kiriman client) → klik ganda / tab basi tetap konsisten. */
+export async function toggleTask(taskId: string, done: boolean): Promise<{ ok: boolean; error?: string }> {
   try {
     const userId = await requireUser();
-    const supabase = createClient();
-    const next = task.status === 'COMPLETED' ? 'TODO' : 'COMPLETED';
-    const { error } = await supabase
+    const { data, error } = await createClient()
       .from('tasks')
-      .update({
-        status: next,
-        completed_at: next === 'COMPLETED' ? isoWIB() : null,
-      })
-      .eq('id', task.id)
-      .eq('user_id', userId);
+      .update({ status: done ? 'COMPLETED' : 'TODO', completed_at: done ? isoWIB() : null })
+      .eq('id', taskId)
+      .eq('user_id', userId)
+      .is('deleted_at', null)
+      .select('id');
     if (error) return { ok: false, error: error.message };
+    if (!data.length) return { ok: false, error: 'Tugas tidak ditemukan atau sudah dihapus.' };
     refresh();
     return { ok: true };
   } catch (e) {

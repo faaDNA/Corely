@@ -12,7 +12,8 @@ import { toast } from "@/components/toast";
 import { toISO } from "@/lib/calendar-range";
 import { deleteTask, restoreTask, saveTask, toggleTask } from "./actions";
 
-const NEW_ID = () => `new-${Date.now()}`;
+// UUID dibuat di client: id tetap sama setelah data server tiba → tidak ada baris ganda.
+const NEW_ID = () => crypto.randomUUID();
 
 /** Tanggal lokal browser (WIB), bukan UTC: toISOString() mundur sehari pukul 00–07 WIB. */
 function todayISO(): string {
@@ -112,10 +113,11 @@ export function TasksClient({
           : t,
       ),
     );
-    const res = await toggleTask(task);
+    const res = await toggleTask(task.id, next === "COMPLETED");
     if (!res.ok) {
       toast(res.error ?? "Gagal memperbarui tugas.", "error");
-      setTasks(initialTasks);
+      // Rollback hanya item ini — perubahan lain yang sudah sukses tetap.
+      setTasks((prev) => prev.map((t) => (t.id === task.id ? task : t)));
       return;
     }
   }
@@ -153,10 +155,15 @@ export function TasksClient({
         : [...prev, payload],
     );
 
+    const before = modal.initial;
     const res = await saveTask(payload);
     if (!res.ok) {
       toast(res.error ?? "Gagal menyimpan tugas.", "error");
-      setTasks(initialTasks);
+      setTasks((prev) =>
+        before
+          ? prev.map((t) => (t.id === before.id ? before : t))
+          : prev.filter((t) => t.id !== payload.id),
+      );
       return;
     }
     toast(modal.initial ? "Tugas diperbarui." : "Tugas ditambahkan.");
@@ -173,7 +180,7 @@ export function TasksClient({
     const res = await deleteTask(id);
     if (!res.ok) {
       toast(res.error ?? "Gagal menghapus tugas.", "error");
-      setTasks(initialTasks);
+      setTasks((prev) => prev.map((t) => (t.id === id ? task : t)));
       return;
     }
     toast("Tugas dihapus.", "success", {

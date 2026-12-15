@@ -48,7 +48,7 @@ export function HabitsClient({ initialHabits }: { initialHabits: Habit[] }) {
     const res = await toggleHabitToday(h.id, next);
     if (!res.ok) {
       toast(res.error ?? 'Gagal memperbarui kebiasaan.', 'error');
-      setHabits(initialHabits);
+      setHabits((prev) => prev.map((x) => (x.id === h.id ? h : x)));
       return;
     }
   }
@@ -74,13 +74,13 @@ export function HabitsClient({ initialHabits }: { initialHabits: Habit[] }) {
   async function confirmDelete() {
     if (!pendingDelete) return;
     const id = pendingDelete;
-    const backup = habits;
+    const removed = habits.find((h) => h.id === id);
     setHabits((prev) => prev.filter((h) => h.id !== id));
     setPendingDelete(null);
     const res = await deleteHabit(id);
     if (!res.ok) {
       toast(res.error ?? 'Gagal menghapus kebiasaan.', 'error');
-      setHabits(backup);
+      if (removed) setHabits((prev) => [...prev, removed]);
       return;
     }
     toast('Kebiasaan dihapus.');

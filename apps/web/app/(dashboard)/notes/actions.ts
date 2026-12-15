@@ -5,6 +5,7 @@ import type { Note } from '@repo/types';
 import { createClient } from '@/lib/supabase/server';
 import { requireUserId } from '@/lib/auth';
 import { toNoteRow } from '@/lib/mappers';
+import { saveOwned } from '@/lib/save-owned';
 
 // Satu sumber: lib/auth (getClaims, tanpa round trip Auth bila JWT asimetrik).
 const requireUser = requireUserId;
@@ -17,20 +18,8 @@ function refresh() {
 export async function saveNote(note: Note): Promise<{ ok: boolean; error?: string }> {
   try {
     const userId = await requireUser();
-    const supabase = createClient();
-    const row = toNoteRow(userId, note);
-    const exists =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(note.id);
-
-    if (exists) {
-      const { error } = await supabase.from('notes').update(row).eq('id', note.id).eq('user_id', userId);
-      if (error) return { ok: false, error: error.message };
-      refresh();
-      return { ok: true };
-    }
-
-    const { error } = await supabase.from('notes').insert(row);
-    if (error) return { ok: false, error: error.message };
+    const err = await saveOwned(createClient(), 'notes', note.id, userId, toNoteRow(userId, note));
+    if (err) return { ok: false, error: err };
     refresh();
     return { ok: true };
   } catch (e) {
