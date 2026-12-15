@@ -1,6 +1,6 @@
 'use client';
 
-import { useFormState } from 'react-dom';
+import { useActionState } from 'react';
 import { forgotPassword } from '../actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@repo/ui';
 import { FormAlert } from '@/components/form-alert';
@@ -9,7 +9,7 @@ import { SubmitButton } from '@/components/submit-button';
 const initialState: { error?: string; message?: string } = {};
 
 export function ForgotPasswordForm({ expired = false }: { expired?: boolean }) {
-  const [state, formAction] = useFormState(
+  const [state, formAction] = useActionState(
     forgotPassword,
     expired ? { error: 'Tautan atur ulang sudah kedaluwarsa atau sudah dipakai. Minta tautan baru di bawah.' } : initialState,
   );

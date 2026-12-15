@@ -137,7 +137,7 @@ const TASK_COLUMNS = 'id, title, description, status, priority, due_date, due_ti
  * pakai versi lengkap: COMPLETED yang dihapus tetap dihitung sampai purge (aturan domain).
  */
 export async function getTasks(userId: string, opts: { activeOnly?: boolean } = {}): Promise<Task[]> {
-  const supabase = createClient();
+  const supabase = await createClient();
   let q = supabase.from('tasks').select(TASK_COLUMNS).eq('user_id', userId);
   if (opts.activeOnly) q = q.is('deleted_at', null);
   const res = await q.order('due_date', { ascending: true, nullsFirst: false });
@@ -146,7 +146,7 @@ export async function getTasks(userId: string, opts: { activeOnly?: boolean } = 
 
 /** Tugas satu proyek saja — index tasks_project_idx, tanpa memuat seluruh tabel. */
 export async function getProjectTasks(userId: string, projectId: string): Promise<Task[]> {
-  const supabase = createClient();
+  const supabase = await createClient();
   const res = await supabase
     .from('tasks')
     .select(TASK_COLUMNS)
@@ -157,7 +157,7 @@ export async function getProjectTasks(userId: string, projectId: string): Promis
 }
 
 export async function getProjects(userId: string): Promise<Project[]> {
-  const supabase = createClient();
+  const supabase = await createClient();
   const res = await supabase
     .from('projects')
     .select('id, name, description, on_hold, archived, deadline, technologies, repo_url, deploy_url')
@@ -167,7 +167,7 @@ export async function getProjects(userId: string): Promise<Project[]> {
 }
 
 export async function getNotes(userId: string): Promise<Note[]> {
-  const supabase = createClient();
+  const supabase = await createClient();
   const res = await supabase
     .from('notes')
     .select('id, title, content, category, tags, pinned, archived, updated_at')
@@ -187,7 +187,7 @@ export async function getNotes(userId: string): Promise<Note[]> {
 
 /** Habit + streak dihitung dari habit_logs (bukan kolom). */
 export async function getHabits(userId: string): Promise<Habit[]> {
-  const supabase = createClient();
+  const supabase = await createClient();
   const res = await supabase
     .from('habits')
     .select('id, name, frequency, habit_logs(logged_date)')
@@ -215,7 +215,7 @@ export async function getHabits(userId: string): Promise<Habit[]> {
 }
 
 export async function getBookmarks(userId: string): Promise<Bookmark[]> {
-  const supabase = createClient();
+  const supabase = await createClient();
   const res = await supabase
     .from('bookmarks')
     .select('id, title, url, description, category, tags, favorite, created_at')

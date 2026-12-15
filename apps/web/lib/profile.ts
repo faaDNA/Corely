@@ -11,7 +11,7 @@ export const getProfile = cache(async (): Promise<Profile | null> => {
   const user = await getUser();
   if (!user) return null;
 
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const { data } = await supabase.from('profiles').select('name, nickname, email').eq('id', user.id).maybeSingle();
 

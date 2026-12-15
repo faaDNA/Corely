@@ -8,6 +8,9 @@ allowBuilds:
 onlyBuiltDependencies:
   - unrs-resolver
 
-# postcss bawaan next@14 (8.4.31) punya advisory high; paksa versi terpatch.
 overrides:
+  # postcss bawaan next (8.4.31, juga di next@15.5) punya advisory high; paksa versi terpatch.
   postcss: ^8.5.28
+  # recharts@2 cek children via react-is; versi 18 tak kenali elemen React 19 → grafik kosong.
+  # ponytail: hapus saat naik ke recharts@3.
+  recharts>react-is: ^19

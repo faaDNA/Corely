@@ -14,7 +14,7 @@ export async function updateProfile(profile: Profile): Promise<Result> {
   }
   if (!profile.email.includes('@')) return { error: 'Format email tidak valid.' };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -52,7 +52,7 @@ export async function changePassword(current: string, next: string): Promise<Res
   if (next.length < 6) return { error: 'Password baru minimal 6 karakter.' };
   if (current === next) return { error: 'Password baru harus berbeda dari yang lama.' };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -71,7 +71,7 @@ export async function changePassword(current: string, next: string): Promise<Res
 export async function createPassword(next: string): Promise<Result> {
   if (next.length < 6) return { error: 'Password minimal 6 karakter.' };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

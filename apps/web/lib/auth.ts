@@ -12,7 +12,7 @@ export type AuthUser = { id: string; email?: string; user_metadata?: Record<stri
  * kedua keadaan. Middleware tetap getUser() untuk refresh token.
  */
 export const getUser = cache(async (): Promise<AuthUser | null> => {
-  const { data, error } = await createClient().auth.getClaims();
+  const { data, error } = await (await createClient()).auth.getClaims();
   const claims = data?.claims;
   if (error || !claims?.sub) return null;
   return {

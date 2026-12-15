@@ -26,7 +26,7 @@ export type PushPayload = { title: string; body: string; url?: string };
  */
 export async function sendPushToUser(userId: string, payload: PushPayload, db?: SupabaseClient): Promise<number> {
   if (!init()) throw new Error('VAPID belum dikonfigurasi (NEXT_PUBLIC_VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY).');
-  const supabase = db ?? createClient();
+  const supabase = db ?? (await createClient());
   const { data: subs } = await supabase
     .from('push_subscriptions')
     .select('id, endpoint, p256dh, auth')

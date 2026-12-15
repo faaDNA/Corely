@@ -30,7 +30,7 @@ export async function savePushSubscription(sub: {
     } catch (e) {
       console.error('push cleanup lintas akun dilewati:', e);
     }
-    const supabase = createClient();
+    const supabase = await createClient();
     const { error } = await supabase.from('push_subscriptions').upsert(
       { user_id: userId, endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth },
       { onConflict: 'endpoint' }
@@ -46,7 +46,7 @@ export async function savePushSubscription(sub: {
 export async function removePushSubscription(endpoint: string): Promise<Result> {
   try {
     const userId = await requireUser();
-    const supabase = createClient();
+    const supabase = await createClient();
     const { error } = await supabase
       .from('push_subscriptions')
       .delete()
