@@ -37,7 +37,7 @@ export async function saveTask(task: Task): Promise<{ ok: boolean; error?: strin
     const row = toTaskRow(userId, task);
     // Selesai tanpa tanggal selesai (mis. status diubah lewat form) → tetap masuk "selesai hari ini".
     row.completed_at = task.status === 'COMPLETED' ? (task.completedAt ?? isoWIB()) : null;
-    const err = await saveOwned(createClient(), 'tasks', task.id, userId, row, { activeOnly: true });
+    const err = await saveOwned(await createClient(), 'tasks', task.id, userId, row, { activeOnly: true });
     if (err) return { ok: false, error: err };
     refresh();
     return { ok: true };
@@ -50,7 +50,7 @@ export async function saveTask(task: Task): Promise<{ ok: boolean; error?: strin
 export async function toggleTask(taskId: string, done: boolean): Promise<{ ok: boolean; error?: string }> {
   try {
     const userId = await requireUser();
-    const { data, error } = await createClient()
+    const { data, error } = await (await createClient())
       .from('tasks')
       .update({ status: done ? 'COMPLETED' : 'TODO', completed_at: done ? isoWIB() : null })
       .eq('id', taskId)
@@ -69,7 +69,7 @@ export async function toggleTask(taskId: string, done: boolean): Promise<{ ok: b
 export async function deleteTask(taskId: string): Promise<{ ok: boolean; error?: string }> {
   try {
     const userId = await requireUser();
-    const supabase = createClient();
+    const supabase = await createClient();
     const { error } = await supabase
       .from('tasks')
       .update({ deleted_at: new Date().toISOString() })
@@ -87,7 +87,7 @@ export async function deleteTask(taskId: string): Promise<{ ok: boolean; error?:
 export async function restoreTask(taskId: string): Promise<{ ok: boolean; error?: string }> {
   try {
     const userId = await requireUser();
-    const { error } = await createClient()
+    const { error } = await (await createClient())
       .from('tasks')
       .update({ deleted_at: null })
       .eq('id', taskId)

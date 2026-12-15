@@ -2,9 +2,9 @@ import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 
 /** Server client (Server Components, Server Actions, Route Handlers). */
-export function createClient() {
+export async function createClient() {
   // cookies() duluan → bikin route jadi dynamic, bukan error env saat `next build`.
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;

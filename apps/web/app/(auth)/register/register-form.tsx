@@ -1,8 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useActionState, useState } from 'react';
 import Link from 'next/link';
-import { useFormState } from 'react-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { register } from '../actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@repo/ui';
@@ -12,7 +11,7 @@ import { SubmitButton } from '@/components/submit-button';
 const initialState: { error?: string; message?: string } = {};
 
 export function RegisterForm() {
-  const [state, formAction] = useFormState(register, initialState);
+  const [state, formAction] = useActionState(register, initialState);
   const [showPw, setShowPw] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 

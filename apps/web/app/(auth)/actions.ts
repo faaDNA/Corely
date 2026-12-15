@@ -4,14 +4,14 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 
-/** Bentuk balik semua action auth untuk useFormState. */
+/** Bentuk balik semua action auth untuk useActionState. */
 export type AuthState = { error?: string; message?: string; at?: number };
 
 const reply = (st: AuthState): AuthState => ({ ...st, at: Date.now() });
 
 /** Origin request saat ini — untuk redirectTo OAuth / link reset. */
 async function getOrigin() {
-  const h = headers();
+  const h = await headers();
   const host = h.get('x-forwarded-host') ?? h.get('host') ?? 'localhost:3000';
   const proto = h.get('x-forwarded-proto') ?? (host.includes('localhost') ? 'http' : 'https');
   return `${proto}://${host}`;
@@ -37,7 +37,7 @@ export async function login(_prev: unknown, formData: FormData): Promise<AuthSta
   if (!email || !password) return reply({ error: 'Email dan password wajib diisi.' });
   if (!email.includes('@')) return reply({ error: 'Format email tidak valid.' });
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) return reply({ error: idError(error.message) });
 
@@ -58,7 +58,7 @@ export async function register(_prev: unknown, formData: FormData): Promise<Auth
   if (!email.includes('@')) return reply({ error: 'Format email tidak valid.' });
   if (password.length < 6) return reply({ error: 'Password minimal 6 karakter.' });
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
@@ -75,13 +75,13 @@ export async function register(_prev: unknown, formData: FormData): Promise<Auth
 
 export async function logout() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  if (url) await createClient().auth.signOut();
+  if (url) await (await createClient()).auth.signOut();
   redirect('/login');
 }
 
 /** OAuth Google — butuh provider Google aktif di Supabase + redirect URI /auth/callback. */
 export async function googleLogin() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: { redirectTo: `${await getOrigin()}/auth/callback` },
@@ -90,11 +90,11 @@ export async function googleLogin() {
   redirect(data.url);
 }
 
-/** Kirim email reset password — dipakai via useFormState. */
+/** Kirim email reset password — dipakai via useActionState. */
 export async function forgotPassword(_prev: unknown, formData: FormData): Promise<AuthState> {
   const email = String(formData.get('email') ?? '').trim();
   if (!email || !email.includes('@')) return reply({ error: 'Format email tidak valid.' });
-  const supabase = createClient();
+  const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${await getOrigin()}/auth/callback?next=/reset-password`,
   });
@@ -112,7 +112,7 @@ export async function resetPassword(_prev: unknown, formData: FormData): Promise
   if (password.length < 6) return reply({ error: 'Password minimal 6 karakter.' });
   if (password !== confirm) return reply({ error: 'Konfirmasi password tidak cocok.' });
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({ password, data: { has_password: true } });
   if (error) return reply({ error: idError(error.message) });
   redirect('/login');

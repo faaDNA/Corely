@@ -1,7 +1,6 @@
 'use client';
 
-import { useState } from 'react';
-import { useFormState } from 'react-dom';
+import { useActionState, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { resetPassword } from '../actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@repo/ui';
@@ -11,7 +10,7 @@ import { SubmitButton } from '@/components/submit-button';
 const initialState: { error?: string } = {};
 
 export function ResetPasswordForm() {
-  const [state, formAction] = useFormState(resetPassword, initialState);
+  const [state, formAction] = useActionState(resetPassword, initialState);
   const [showPw, setShowPw] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 

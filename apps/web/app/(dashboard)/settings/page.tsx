@@ -9,7 +9,7 @@ export default async function SettingsPage() {
   // Mode dummy tanpa env → anggap punya password (form lama).
   let withPassword = true;
   if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
-    const { data } = await createClient().auth.getUser();
+    const { data } = await (await createClient()).auth.getUser();
     if (data.user) withPassword = hasPassword(data.user);
   }
   return <SettingsClient initialProfile={profile} hasPassword={withPassword} />;

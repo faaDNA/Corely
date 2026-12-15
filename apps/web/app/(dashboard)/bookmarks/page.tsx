@@ -3,8 +3,9 @@ import { getUser } from '@/lib/auth';
 import { getBookmarks } from '@/lib/mappers';
 import { BookmarksClient } from './bookmarks-client';
 
-export default async function BookmarksPage({ searchParams }: { searchParams: { q?: string } }) {
+export default async function BookmarksPage(props: { searchParams: Promise<{ q?: string }> }) {
+  const { q = '' } = await props.searchParams;
   const user = await getUser();
   if (!user) redirect('/login');
-  return <BookmarksClient initialBookmarks={await getBookmarks(user.id)} initialQ={searchParams.q ?? ''} key={searchParams.q ?? ''} />;
+  return <BookmarksClient initialBookmarks={await getBookmarks(user.id)} initialQ={q} key={q} />;
 }

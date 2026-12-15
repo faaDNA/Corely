@@ -1,8 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useActionState, useState } from 'react';
 import Link from 'next/link';
-import { useFormState } from 'react-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { googleLogin, login } from '../actions';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@repo/ui';
@@ -13,7 +12,7 @@ import { SubmitButton } from '@/components/submit-button';
 const initialState: { error?: string; message?: string } = {};
 
 export function LoginForm() {
-  const [state, formAction] = useFormState(login, initialState);
+  const [state, formAction] = useActionState(login, initialState);
   const [showPw, setShowPw] = useState(false);
 
   return (

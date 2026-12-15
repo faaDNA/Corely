@@ -31,12 +31,11 @@ export function TasksClient({
 }) {
   const [tasks, setTasks] = useState(initialTasks);
   const [q, setQ] = useState(initialQ);
-  const [status, setStatus] = useState("all");
+  /** Aktif = TODO (default), Selesai = riwayat. Tanpa "Semua": tugas selesai tak menumpuki daftar kerja. */
+  const [status, setStatus] = useState<TaskStatus>("TODO");
   const [priority, setPriority] = useState("all");
-  /** default: hanya tugas tanpa proyek. 'all' = semua termasuk tugas proyek. Dari global search: 'all' supaya hasil ber-proyek tetap tampil. */
-  const [project, setProject] = useState<"all" | "none" | string>(
-    initialQ ? "all" : "none",
-  );
+  /** default 'all': semua tugas termasuk proyek (label proyek di tiap baris). 'none' = tugas pribadi saja. */
+  const [project, setProject] = useState<"all" | "none" | string>("all");
   const [sort, setSort] = useState<"due" | "new">("due");
   const [modal, setModal] = useState<{ open: boolean; initial?: Task | null }>({
     open: false,
@@ -61,25 +60,23 @@ export function TasksClient({
     return out;
   }, [activeTasks, q]);
 
-  const scoped = useMemo(() => {
-    if (project === "none") return activeTasks.filter((t) => !t.projectId);
-    if (project === "all") return activeTasks;
-    return activeTasks.filter((t) => t.projectId === project);
-  }, [activeTasks, project]);
-
-  const shown = useMemo(() => {
+  /** Semua filter kecuali tab status — dasar angka di tombol tab, jadi angka = isi daftar. */
+  const base = useMemo(() => {
     let out = filtered;
-    if (status !== "all") out = out.filter((t) => t.status === status);
     if (priority !== "all") out = out.filter((t) => t.priority === priority);
     if (project === "none") out = out.filter((t) => !t.projectId);
     else if (project !== "all")
       out = out.filter((t) => t.projectId === project);
-    out = [...out];
+    return out;
+  }, [filtered, priority, project]);
+
+  const shown = useMemo(() => {
+    const out = base.filter((t) => t.status === status);
+    if (status === "COMPLETED") {
+      // Riwayat: yang terakhir selesai di atas.
+      return out.sort((a, b) => (b.completedAt ?? "").localeCompare(a.completedAt ?? ""));
+    }
     out.sort((a, b) => {
-      // selesai selalu paling bawah, di dalam grup pakai urutan yang dipilih
-      const done =
-        Number(a.status === "COMPLETED") - Number(b.status === "COMPLETED");
-      if (done) return done;
       if (sort === "due") {
         if (!a.dueDate) return b.dueDate ? 1 : 0; // tanpa tanggal dikumpulkan di bawah
         if (!b.dueDate) return -1;
@@ -92,12 +89,11 @@ export function TasksClient({
       return ta === tb ? 0 : ta < tb ? 1 : -1;
     });
     return out;
-  }, [filtered, status, priority, project, sort]);
+  }, [base, status, sort]);
 
-  const confirmCount: Record<string, number> = {
-    all: scoped.length,
-    TODO: scoped.filter((t) => t.status === "TODO").length,
-    COMPLETED: scoped.filter((t) => t.status === "COMPLETED").length,
+  const confirmCount: Record<TaskStatus, number> = {
+    TODO: base.filter((t) => t.status === "TODO").length,
+    COMPLETED: base.filter((t) => t.status === "COMPLETED").length,
   };
 
   async function handleToggle(task: Task) {
@@ -237,8 +233,7 @@ export function TasksClient({
           <div className="flex flex-wrap gap-2">
             {(
               [
-                ["all", "Semua"],
-                ["TODO", "Belum"],
+                ["TODO", "Aktif"],
                 ["COMPLETED", "Selesai"],
               ] as const
             ).map(([v, l]) => (
@@ -277,12 +272,13 @@ export function TasksClient({
             onValueChange={(v) => setProject(v)}
             ariaLabel="Filter proyek"
             options={[
-              { value: "none", label: "Tanpa proyek" },
               { value: "all", label: "Semua tugas" },
+              { value: "none", label: "Tanpa proyek" },
               ...projects.map((p) => ({ value: p.id, label: p.name })),
             ]}
           />
 
+          {status === "TODO" && (
           <Select
             value={sort}
             onValueChange={(v) => setSort(v as typeof sort)}
@@ -292,6 +288,7 @@ export function TasksClient({
               { value: "new", label: "Urutkan: Terbaru" },
             ]}
           />
+          )}
         </div>
       </div>
 
