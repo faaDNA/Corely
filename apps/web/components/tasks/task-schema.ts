@@ -11,6 +11,8 @@ export const taskSchema = z
     dateMode: z.enum(['none', 'deadline', 'schedule']),
     dueDate: z.string().optional(),
     dueTime: z.string().optional(),
+    // diisi form saat simpan (bukan input user): tanggal ikut deadline proyek
+    dueInherited: z.boolean().optional(),
     projectId: z.string().optional(),
     tags: z.string().optional(),
   })

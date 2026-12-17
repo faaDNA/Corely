@@ -22,6 +22,7 @@ export function NewTaskButton({ projects }: { projects: Project[] }) {
       dueDate: values.dateMode === 'none' ? undefined : values.dueDate || undefined,
       dueTime: values.dateMode === 'none' ? undefined : values.dueTime || undefined,
       dateMode: values.dateMode === 'none' ? undefined : values.dateMode,
+      dueInherited: values.dueInherited,
       projectId: values.projectId || undefined,
       tags: values.tags ? values.tags.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
     };

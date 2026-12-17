@@ -13,6 +13,7 @@ export function taskFromRow(row: {
   due_date: string | null;
   due_time: string | null;
   date_mode: string;
+  due_inherited: boolean | null;
   project_id: string | null;
   tags: string[] | null;
   completed_at: string | null;
@@ -29,6 +30,7 @@ export function taskFromRow(row: {
     // DB time → 'HH:MM:SS' → ambil HH:MM
     dueTime: row.due_time ? row.due_time.slice(0, 5) : undefined,
     dateMode: row.date_mode as Task['dateMode'],
+    dueInherited: row.due_inherited ?? undefined,
     projectId: row.project_id ?? undefined,
     tags: row.tags ?? undefined,
     completedAt: row.completed_at ?? undefined,
@@ -75,6 +77,7 @@ export function toTaskRow(userId: string, t: Task) {
     // Postgres time tanpa TZ → slice HH:MM[:SS]
     due_time: t.dueTime ?? null,
     date_mode: t.dateMode ?? 'deadline',
+    due_inherited: !!t.dueInherited,
     project_id: t.projectId ?? null,
     tags: t.tags ?? null,
     completed_at: t.completedAt ?? null,
@@ -129,7 +132,7 @@ function rows<T>({ data, error }: { data: T[] | null; error: { message: string }
   return data ?? [];
 }
 
-const TASK_COLUMNS = 'id, title, description, status, priority, due_date, due_time, date_mode, project_id, tags, completed_at, created_at, deleted_at';
+const TASK_COLUMNS = 'id, title, description, status, priority, due_date, due_time, date_mode, due_inherited, project_id, tags, completed_at, created_at, deleted_at';
 
 /**
  * `activeOnly`: tanpa tugas di Tong Sampah — untuk Tugas/Kalender/Proyek/Pencarian yang memang

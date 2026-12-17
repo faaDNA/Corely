@@ -39,6 +39,7 @@ function initValues(initial: Task | null | undefined, projectId: string): TaskFo
     dateMode: initDateMode(initial),
     dueDate: initial?.dueDate ?? '',
     dueTime: initial?.dueTime ?? '',
+    dueInherited: initial?.dueInherited,
     projectId,
     tags: initial?.tags?.join(', ') ?? '',
   };
@@ -76,12 +77,17 @@ export function TaskFormModal({ open, initial, defaultProjectId, projects, onSub
 
   /** Saat simpan: tanpa tanggal + proyek ber-deadline → isi deadline proyek dulu, baru validasi form. */
   function onFormSubmit(e: FormEvent<HTMLFormElement>) {
-    const fill = withProjectDeadline(getValues(), projectDeadline);
+    const v = getValues();
+    // Tanggal warisan yang tak diubah user tetap "ikut proyek": diisi ulang dari proyek terpilih (bisa pindah proyek).
+    const untouched = !!initial?.dueInherited && v.dateMode !== 'none' && v.dueDate === initial.dueDate;
+    const fill = withProjectDeadline(untouched ? { ...v, dueDate: '' } : v, projectDeadline);
     if (fill) {
       inherited.current = fill.dueDate;
       setValue('dateMode', fill.dateMode);
       setValue('dueDate', fill.dueDate);
     }
+    // Ikut proyek hanya bila tanggal hasil warisan; tanggal yang diketik user = manual (tak ikut berubah).
+    setValue('dueInherited', fill ? true : !!v.dueDate && v.dueDate === inherited.current);
     return handleSubmit(submit)(e);
   }
 
