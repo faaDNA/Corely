@@ -1,14 +1,14 @@
 'use client';
 
 import { Dialog, DialogTitle } from '@/components/dialog';
-import { useEffect } from 'react';
+import { useEffect, useRef, type FormEvent } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { X } from 'lucide-react';
 import { Button, cn } from '@repo/ui';
 import type { Project, Task } from '@repo/types';
 import { Select } from '@/components/select';
-import { taskSchema, type TaskFormValues, PRIORITY_LABELS } from './task-schema';
+import { taskSchema, type TaskFormValues, PRIORITY_LABELS, withProjectDeadline, dueDateIssue } from './task-schema';
 import { humanDate } from '@/lib/date-label';
 import { isoWIB } from '@/lib/day';
 
@@ -30,17 +30,14 @@ function initDateMode(t?: Task | null): 'none' | 'deadline' | 'schedule' {
   return t?.dueDate ? t.dateMode ?? 'deadline' : 'none';
 }
 
-/** Nilai awal form. Tugas baru di proyek ber-deadline → tenggat otomatis = deadline proyek. */
-function initValues(initial: Task | null | undefined, projectId: string, projects: Project[]): TaskFormValues {
-  const projectDeadline = projects.find((p) => p.id === projectId)?.deadline;
-  const inherit = !initial && !!projectDeadline;
+function initValues(initial: Task | null | undefined, projectId: string): TaskFormValues {
   return {
     title: initial?.title ?? '',
     description: initial?.description ?? '',
     status: initial?.status ?? 'TODO',
     priority: initial?.priority ?? 'MEDIUM',
-    dateMode: inherit ? 'deadline' : initDateMode(initial),
-    dueDate: inherit ? projectDeadline : initial?.dueDate ?? '',
+    dateMode: initDateMode(initial),
+    dueDate: initial?.dueDate ?? '',
     dueTime: initial?.dueTime ?? '',
     projectId,
     tags: initial?.tags?.join(', ') ?? '',
@@ -61,34 +58,44 @@ export function TaskFormModal({ open, initial, defaultProjectId, projects, onSub
     formState: { errors, isSubmitting },
   } = useForm<TaskFormValues>({
     resolver: zodResolver(taskSchema),
-    defaultValues: initValues(initial, startProject, projects),
+    defaultValues: initValues(initial, startProject),
   });
 
   const dateMode = watch('dateMode');
   const projectDeadline = projects.find((p) => p.id === watch('projectId'))?.deadline;
 
+  const today = isoWIB();
+  /** Tanggal hasil warisan deadline proyek — bertahan bila simpan gagal karena field lain, agar tak dicek ulang. */
+  const inherited = useRef<string | undefined>(undefined);
+
   useEffect(() => {
-    if (open) reset(initValues(initial, startProject, projects));
-    // projects sengaja tak jadi dependensi: revalidasi daftar proyek tak boleh menimpa isian yang sedang diketik.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (!open) return;
+    inherited.current = undefined;
+    reset(initValues(initial, startProject));
   }, [open, initial, startProject, reset]);
 
-  /** Pindah proyek: tenggat ikut deadline proyek bila belum ada tanggal atau tanggal melewati batas baru. */
-  function pickProject(pid: string) {
-    setValue('projectId', pid);
-    const deadline = projects.find((p) => p.id === pid)?.deadline;
-    if (!deadline) return;
-    const { dateMode: mode, dueDate } = getValues();
-    if (mode === 'none' || !dueDate || dueDate > deadline) {
-      if (mode === 'none') setValue('dateMode', 'deadline');
-      setValue('dueDate', deadline);
+  /** Saat simpan: tanpa tanggal + proyek ber-deadline → isi deadline proyek dulu, baru validasi form. */
+  function onFormSubmit(e: FormEvent<HTMLFormElement>) {
+    const fill = withProjectDeadline(getValues(), projectDeadline);
+    if (fill) {
+      inherited.current = fill.dueDate;
+      setValue('dateMode', fill.dateMode);
+      setValue('dueDate', fill.dueDate);
     }
+    return handleSubmit(submit)(e);
   }
 
-  /** Tenggat/jadwal tugas tak boleh melewati deadline proyek (boleh lebih cepat). Server cek ulang. */
   async function submit(values: TaskFormValues) {
-    if (projectDeadline && values.dateMode !== 'none' && values.dueDate && values.dueDate > projectDeadline) {
-      setError('dueDate', { message: `Maksimal ${humanDate(projectDeadline, isoWIB())} (deadline proyek).` });
+    // Tanggal warisan deadline proyek tak dicek (deadline proyek bisa sudah lewat). Server cek ulang batas atas.
+    const issue = values.dueDate === inherited.current || values.dateMode === 'none'
+      ? null
+      : dueDateIssue(values.dueDate, { today, initialDue: initial?.dueDate, projectDeadline });
+    if (issue) {
+      setError('dueDate', {
+        message: issue === 'past'
+          ? 'Tanggal tidak boleh sebelum hari ini.'
+          : `Maksimal ${humanDate(projectDeadline!, today)} (deadline proyek).`,
+      });
       return;
     }
     await onSubmit(values);
@@ -99,7 +106,7 @@ export function TaskFormModal({ open, initial, defaultProjectId, projects, onSub
   return (
     <Dialog open={open} onClose={onClose}>
       <form
-        onSubmit={handleSubmit(submit)}
+        onSubmit={onFormSubmit}
         className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 p-6 shadow-2xl"
       >
         <button
@@ -166,12 +173,16 @@ export function TaskFormModal({ open, initial, defaultProjectId, projects, onSub
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <label htmlFor="t-due" className="text-xs font-medium text-slate-600 dark:text-slate-300">Tanggal *</label>
-                <input id="t-due" type="date" max={projectDeadline} {...register('dueDate')} className={inputCls} />
-                {errors.dueDate ? (
-                  <p className="text-xs text-red-600 dark:text-red-400">{errors.dueDate.message}</p>
-                ) : projectDeadline ? (
-                  <p className="text-xs text-slate-500">Deadline proyek: {humanDate(projectDeadline, isoWIB())}</p>
-                ) : null}
+                <input
+                  id="t-due"
+                  type="date"
+                  // tugas lama yang sudah lewat tetap bisa dibuka tanpa dipaksa ganti tanggal
+                  min={initial?.dueDate && initial.dueDate < today ? initial.dueDate : today}
+                  max={projectDeadline}
+                  {...register('dueDate')}
+                  className={inputCls}
+                />
+                {errors.dueDate && <p className="text-xs text-red-600 dark:text-red-400">{errors.dueDate.message}</p>}
               </div>
               <div className="space-y-1.5">
                 <label htmlFor="t-time" className="text-xs font-medium text-slate-600 dark:text-slate-300">Jam (WIB, opsional)</label>
@@ -189,7 +200,7 @@ export function TaskFormModal({ open, initial, defaultProjectId, projects, onSub
                 <Select
                   id="t-project"
                   value={field.value ?? ''}
-                  onValueChange={pickProject}
+                  onValueChange={field.onChange}
                   ariaLabel="Proyek"
                   options={[
                     { value: '', label: 'Tanpa proyek' },
@@ -199,6 +210,11 @@ export function TaskFormModal({ open, initial, defaultProjectId, projects, onSub
                 />
               )}
             />
+            {projectDeadline && (
+              <p className="text-xs text-slate-500">
+                Deadline proyek: {humanDate(projectDeadline, today)}. Tanpa tanggal → otomatis ikut deadline ini saat disimpan.
+              </p>
+            )}
           </div>
 
           <div className="space-y-1.5">
