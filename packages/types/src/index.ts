@@ -20,6 +20,8 @@ export interface Task {
   /** hanya untuk mode schedule */
   dueTime?: string;
   dateMode?: TaskDateMode;
+  /** true = tanggal ikut deadline proyek (ikut berubah otomatis). false/kosong = diset user sendiri. */
+  dueInherited?: boolean;
   projectId?: string;
   tags?: string[];
   completedAt?: string;

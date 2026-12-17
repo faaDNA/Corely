@@ -131,6 +131,7 @@ export function TasksClient({
       dueTime:
         values.dateMode === "none" ? undefined : values.dueTime || undefined,
       dateMode: values.dateMode === "none" ? undefined : values.dateMode,
+      dueInherited: values.dueInherited,
       projectId: values.projectId || undefined,
       tags: values.tags
         ? values.tags

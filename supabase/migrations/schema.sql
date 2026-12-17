@@ -72,6 +72,41 @@ create table if not exists public.tasks (
   updated_at timestamptz not null default now()
 );
 
+-- due_inherited: tanggal tugas ikut deadline proyek (berubah otomatis saat deadline proyek diubah).
+-- false = tanggal diset user sendiri, tidak disentuh. Kolom + isi awal hanya sekali (saat kolom belum ada):
+-- tugas TODO proyek ber-deadline yang belum bertanggal / tanggalnya sama dengan deadline → ikut proyek.
+do $inh$ begin
+  if not exists (select 1 from information_schema.columns
+                 where table_schema = 'public' and table_name = 'tasks' and column_name = 'due_inherited') then
+    alter table public.tasks add column due_inherited boolean not null default false;
+    update public.tasks t
+       set due_inherited = true,
+           due_date = p.deadline,
+           date_mode = case when t.due_date is null then 'deadline'::task_date_mode else t.date_mode end
+      from public.projects p
+     where t.project_id = p.id and p.deadline is not null
+       and t.status = 'TODO' and t.deleted_at is null
+       and (t.due_date is null or t.due_date = p.deadline);
+  end if;
+end $inh$;
+
+-- Deadline proyek berubah → tugas TODO yang tanggalnya ikut proyek ikut berubah. Tugas selesai = riwayat, tak disentuh.
+create or replace function public.sync_inherited_task_due()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if new.deadline is distinct from old.deadline then
+    update public.tasks
+       set due_date = new.deadline
+     where project_id = new.id and due_inherited
+       and status = 'TODO' and deleted_at is null;
+  end if;
+  return new;
+end $$;
+drop trigger if exists projects_sync_task_due on public.projects;
+create trigger projects_sync_task_due
+  after update of deadline on public.projects
+  for each row execute function public.sync_inherited_task_due();
+
 -- notes
 create table if not exists public.notes (
   id uuid primary key default gen_random_uuid(),

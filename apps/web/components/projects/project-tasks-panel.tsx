@@ -67,6 +67,7 @@ export function ProjectTasksPanel({ projectId, projectName, projects, tasks, set
       dueDate: values.dateMode === 'none' ? undefined : values.dueDate || undefined,
       dueTime: values.dateMode === 'none' ? undefined : values.dueTime || undefined,
       dateMode: values.dateMode === 'none' ? undefined : values.dateMode,
+      dueInherited: values.dueInherited,
       // Hormati pilihan "Proyek" di form (pindah proyek / tanpa proyek), jangan paksa proyek ini.
       projectId: values.projectId || undefined,
       tags: values.tags ? values.tags.split(',').map((s) => s.trim()).filter(Boolean) : undefined,

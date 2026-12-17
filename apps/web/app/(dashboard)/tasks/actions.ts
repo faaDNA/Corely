@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { requireUserId } from '@/lib/auth';
 import { toTaskRow } from '@/lib/mappers';
 import { isoWIB } from '@/lib/day';
+import { humanDate } from '@/lib/date-label';
 import { saveOwned } from '@/lib/save-owned';
 import { clock, firstError, isoDate, oneOf, tagList, text } from '@/lib/validate';
 
@@ -34,10 +35,29 @@ export async function saveTask(task: Task): Promise<{ ok: boolean; error?: strin
     );
     if (invalid) return { ok: false, error: invalid };
     const userId = await requireUser();
+    const supabase = await createClient();
+    let deadline: string | null = null;
+    if (task.projectId && (task.dueDate || task.dueInherited)) {
+      const { data: proj } = await supabase
+        .from('projects')
+        .select('deadline')
+        .eq('id', task.projectId)
+        .eq('user_id', userId)
+        .maybeSingle();
+      deadline = proj?.deadline ?? null;
+    }
+    // Ikut proyek → tanggal diambil dari deadline proyek di DB (sumber kebenaran), bukan kiriman client.
+    const inherit = !!task.dueInherited && !!deadline;
+    // Tanggal manual tugas proyek tak boleh melewati deadline proyek (lebih cepat boleh).
+    if (!inherit && deadline && task.dueDate && task.dueDate > deadline) {
+      return { ok: false, error: `Tanggal tugas melewati deadline proyek (${humanDate(deadline, isoWIB())}).` };
+    }
     const row = toTaskRow(userId, task);
+    row.due_inherited = inherit;
+    if (inherit) row.due_date = deadline;
     // Selesai tanpa tanggal selesai (mis. status diubah lewat form) → tetap masuk "selesai hari ini".
     row.completed_at = task.status === 'COMPLETED' ? (task.completedAt ?? isoWIB()) : null;
-    const err = await saveOwned(await createClient(), 'tasks', task.id, userId, row, { activeOnly: true });
+    const err = await saveOwned(supabase, 'tasks', task.id, userId, row, { activeOnly: true });
     if (err) return { ok: false, error: err };
     refresh();
     return { ok: true };

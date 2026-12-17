@@ -40,17 +40,26 @@ export function Select({
           id={id}
           aria-label={ariaLabel}
           className={cn(
-            'inline-flex items-center justify-between gap-2 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 transition hover:border-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 data-[state=open]:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:border-slate-600',
+            'inline-flex max-w-full items-center justify-between gap-2 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 transition hover:border-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 data-[state=open]:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:border-slate-600',
             className,
           )}
         >
-          <span
-            className={cn(
-              'truncate',
-              !selected && 'text-slate-500 dark:text-slate-400',
-            )}
-          >
-            {selected?.label ?? placeholder ?? 'Pilih'}
+          {/* Semua label ditumpuk di satu sel grid (yang tak dipilih invisible): lebar = label
+              terpanjang, jadi tombol tak menyusut/melebar saat pilihan berganti. */}
+          <span className="grid min-w-0 text-left">
+            <span
+              className={cn(
+                'truncate [grid-area:1/1]',
+                !selected && 'text-slate-500 dark:text-slate-400',
+              )}
+            >
+              {selected?.label ?? placeholder ?? 'Pilih'}
+            </span>
+            {options.map((o) => (
+              <span key={o.value} aria-hidden className="invisible truncate [grid-area:1/1]">
+                {o.label}
+              </span>
+            ))}
           </span>
           <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-500 transition-transform data-[state=open]:rotate-180 dark:text-slate-400" />
         </button>

@@ -11,6 +11,8 @@ export const taskSchema = z
     dateMode: z.enum(['none', 'deadline', 'schedule']),
     dueDate: z.string().optional(),
     dueTime: z.string().optional(),
+    // diisi form saat simpan (bukan input user): tanggal ikut deadline proyek
+    dueInherited: z.boolean().optional(),
     projectId: z.string().optional(),
     tags: z.string().optional(),
   })
@@ -22,6 +24,26 @@ export const taskSchema = z
   });
 
 export type TaskFormValues = z.infer<typeof taskSchema>;
+
+/** Dipanggil saat simpan: tugas proyek tanpa tanggal → ikut deadline proyek. null = tak perlu diisi. */
+export function withProjectDeadline(v: Pick<TaskFormValues, 'dateMode' | 'dueDate'>, deadline?: string) {
+  if (!deadline || (v.dateMode !== 'none' && v.dueDate)) return null;
+  return { dateMode: v.dateMode === 'none' ? ('deadline' as const) : v.dateMode, dueDate: deadline };
+}
+
+/**
+ * Tanggal yang diisi user: tak boleh sebelum hari ini (kecuali tak diubah dari nilai lama, mis. tugas lama
+ * yang sudah lewat) dan tak boleh melewati deadline proyek. Semua 'YYYY-MM-DD' → banding string aman.
+ */
+export function dueDateIssue(
+  due: string | undefined,
+  o: { today: string; initialDue?: string; projectDeadline?: string },
+): 'past' | 'afterDeadline' | null {
+  if (!due) return null;
+  if (due !== o.initialDue && due < o.today) return 'past';
+  if (o.projectDeadline && due > o.projectDeadline) return 'afterDeadline';
+  return null;
+}
 
 export const STATUS_LABELS = {
   TODO: 'Belum',
