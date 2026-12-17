@@ -92,7 +92,7 @@ end $inh$;
 
 -- Deadline proyek berubah → tugas TODO yang tanggalnya ikut proyek ikut berubah. Tugas selesai = riwayat, tak disentuh.
 create or replace function public.sync_inherited_task_due()
-returns trigger language plpgsql set search_path = '' as $
+returns trigger language plpgsql set search_path = '' as $$
 begin
   if new.deadline is distinct from old.deadline then
     update public.tasks
@@ -101,7 +101,7 @@ begin
        and status = 'TODO' and deleted_at is null;
   end if;
   return new;
-end $;
+end $$;
 drop trigger if exists projects_sync_task_due on public.projects;
 create trigger projects_sync_task_due
   after update of deadline on public.projects
