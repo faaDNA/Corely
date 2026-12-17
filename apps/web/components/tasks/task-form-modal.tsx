@@ -9,6 +9,8 @@ import { Button, cn } from '@repo/ui';
 import type { Project, Task } from '@repo/types';
 import { Select } from '@/components/select';
 import { taskSchema, type TaskFormValues, PRIORITY_LABELS } from './task-schema';
+import { humanDate } from '@/lib/date-label';
+import { isoWIB } from '@/lib/day';
 
 interface Props {
   open: boolean;
@@ -28,53 +30,76 @@ function initDateMode(t?: Task | null): 'none' | 'deadline' | 'schedule' {
   return t?.dueDate ? t.dateMode ?? 'deadline' : 'none';
 }
 
+/** Nilai awal form. Tugas baru di proyek ber-deadline → tenggat otomatis = deadline proyek. */
+function initValues(initial: Task | null | undefined, projectId: string, projects: Project[]): TaskFormValues {
+  const projectDeadline = projects.find((p) => p.id === projectId)?.deadline;
+  const inherit = !initial && !!projectDeadline;
+  return {
+    title: initial?.title ?? '',
+    description: initial?.description ?? '',
+    status: initial?.status ?? 'TODO',
+    priority: initial?.priority ?? 'MEDIUM',
+    dateMode: inherit ? 'deadline' : initDateMode(initial),
+    dueDate: inherit ? projectDeadline : initial?.dueDate ?? '',
+    dueTime: initial?.dueTime ?? '',
+    projectId,
+    tags: initial?.tags?.join(', ') ?? '',
+  };
+}
+
 export function TaskFormModal({ open, initial, defaultProjectId, projects, onSubmit, onClose }: Props) {
+  const startProject = initial?.projectId ?? defaultProjectId ?? '';
   const {
     register,
     control,
     handleSubmit,
     reset,
     watch,
+    getValues,
+    setValue,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<TaskFormValues>({
     resolver: zodResolver(taskSchema),
-    defaultValues: {
-      title: initial?.title ?? '',
-      description: initial?.description ?? '',
-      status: initial?.status ?? 'TODO',
-      priority: initial?.priority ?? 'MEDIUM',
-      dateMode: initDateMode(initial),
-      dueDate: initial?.dueDate ?? '',
-      dueTime: initial?.dueTime ?? '',
-      projectId: initial?.projectId ?? defaultProjectId ?? '',
-      tags: initial?.tags?.join(', ') ?? '',
-    },
+    defaultValues: initValues(initial, startProject, projects),
   });
 
   const dateMode = watch('dateMode');
+  const projectDeadline = projects.find((p) => p.id === watch('projectId'))?.deadline;
 
   useEffect(() => {
-    if (open) {
-      reset({
-        title: initial?.title ?? '',
-        description: initial?.description ?? '',
-        status: initial?.status ?? 'TODO',
-        priority: initial?.priority ?? 'MEDIUM',
-        dateMode: initDateMode(initial),
-        dueDate: initial?.dueDate ?? '',
-        dueTime: initial?.dueTime ?? '',
-        projectId: initial?.projectId ?? defaultProjectId ?? '',
-        tags: initial?.tags?.join(', ') ?? '',
-      });
+    if (open) reset(initValues(initial, startProject, projects));
+    // projects sengaja tak jadi dependensi: revalidasi daftar proyek tak boleh menimpa isian yang sedang diketik.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initial, startProject, reset]);
+
+  /** Pindah proyek: tenggat ikut deadline proyek bila belum ada tanggal atau tanggal melewati batas baru. */
+  function pickProject(pid: string) {
+    setValue('projectId', pid);
+    const deadline = projects.find((p) => p.id === pid)?.deadline;
+    if (!deadline) return;
+    const { dateMode: mode, dueDate } = getValues();
+    if (mode === 'none' || !dueDate || dueDate > deadline) {
+      if (mode === 'none') setValue('dateMode', 'deadline');
+      setValue('dueDate', deadline);
     }
-  }, [open, initial, defaultProjectId, reset]);
+  }
+
+  /** Tenggat/jadwal tugas tak boleh melewati deadline proyek (boleh lebih cepat). Server cek ulang. */
+  async function submit(values: TaskFormValues) {
+    if (projectDeadline && values.dateMode !== 'none' && values.dueDate && values.dueDate > projectDeadline) {
+      setError('dueDate', { message: `Maksimal ${humanDate(projectDeadline, isoWIB())} (deadline proyek).` });
+      return;
+    }
+    await onSubmit(values);
+  }
 
   if (!open) return null;
 
   return (
     <Dialog open={open} onClose={onClose}>
       <form
-        onSubmit={handleSubmit(onSubmit)}
+        onSubmit={handleSubmit(submit)}
         className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 p-6 shadow-2xl"
       >
         <button
@@ -141,8 +166,12 @@ export function TaskFormModal({ open, initial, defaultProjectId, projects, onSub
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <label htmlFor="t-due" className="text-xs font-medium text-slate-600 dark:text-slate-300">Tanggal *</label>
-                <input id="t-due" type="date" {...register('dueDate')} className={inputCls} />
-                {errors.dueDate && <p className="text-xs text-red-600 dark:text-red-400">{errors.dueDate.message}</p>}
+                <input id="t-due" type="date" max={projectDeadline} {...register('dueDate')} className={inputCls} />
+                {errors.dueDate ? (
+                  <p className="text-xs text-red-600 dark:text-red-400">{errors.dueDate.message}</p>
+                ) : projectDeadline ? (
+                  <p className="text-xs text-slate-500">Deadline proyek: {humanDate(projectDeadline, isoWIB())}</p>
+                ) : null}
               </div>
               <div className="space-y-1.5">
                 <label htmlFor="t-time" className="text-xs font-medium text-slate-600 dark:text-slate-300">Jam (WIB, opsional)</label>
@@ -160,7 +189,7 @@ export function TaskFormModal({ open, initial, defaultProjectId, projects, onSub
                 <Select
                   id="t-project"
                   value={field.value ?? ''}
-                  onValueChange={field.onChange}
+                  onValueChange={pickProject}
                   ariaLabel="Proyek"
                   options={[
                     { value: '', label: 'Tanpa proyek' },

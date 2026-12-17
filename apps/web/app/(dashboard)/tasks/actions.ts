@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { requireUserId } from '@/lib/auth';
 import { toTaskRow } from '@/lib/mappers';
 import { isoWIB } from '@/lib/day';
+import { humanDate } from '@/lib/date-label';
 import { saveOwned } from '@/lib/save-owned';
 import { clock, firstError, isoDate, oneOf, tagList, text } from '@/lib/validate';
 
@@ -34,10 +35,23 @@ export async function saveTask(task: Task): Promise<{ ok: boolean; error?: strin
     );
     if (invalid) return { ok: false, error: invalid };
     const userId = await requireUser();
+    const supabase = await createClient();
+    // Tenggat/jadwal tugas proyek tak boleh melewati deadline proyek (lebih cepat boleh).
+    if (task.projectId && task.dueDate) {
+      const { data: proj } = await supabase
+        .from('projects')
+        .select('deadline')
+        .eq('id', task.projectId)
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (proj?.deadline && task.dueDate > proj.deadline) {
+        return { ok: false, error: `Tanggal tugas melewati deadline proyek (${humanDate(proj.deadline, isoWIB())}).` };
+      }
+    }
     const row = toTaskRow(userId, task);
     // Selesai tanpa tanggal selesai (mis. status diubah lewat form) → tetap masuk "selesai hari ini".
     row.completed_at = task.status === 'COMPLETED' ? (task.completedAt ?? isoWIB()) : null;
-    const err = await saveOwned(await createClient(), 'tasks', task.id, userId, row, { activeOnly: true });
+    const err = await saveOwned(supabase, 'tasks', task.id, userId, row, { activeOnly: true });
     if (err) return { ok: false, error: err };
     refresh();
     return { ok: true };
