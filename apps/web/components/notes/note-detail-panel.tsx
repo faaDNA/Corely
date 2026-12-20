@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import dynamic from 'next/dynamic';
 const ReactMarkdown = dynamic(() => import('react-markdown'), { ssr: false });
-import { ArrowLeft, Pin, PinOff, Archive, Pencil, Trash2, Check, X } from 'lucide-react';
+import { ArrowLeft, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Archive, Pencil, Trash2, Check, X } from 'lucide-react';
 import { cn } from '@repo/ui';
 import type { Note } from '@repo/types';
 import { toast } from '@/components/toast';
@@ -76,6 +76,9 @@ interface Props {
   onEditingChange?: (state: { id: string; dirty: boolean } | null) => void;
   /** Hanya panggil di mobile (sheet overlay): tutup panel dan kembali ke daftar. */
   onClose?: () => void;
+  /** Desktop: sembunyikan/tampilkan daftar catatan di kiri. */
+  listHidden?: boolean;
+  onToggleList?: () => void;
 }
 
 // Satu set gaya teks untuk tampilan DAN editor: masuk mode edit tidak mengubah huruf/ukuran.
@@ -86,7 +89,7 @@ const textCls = 'text-sm leading-relaxed text-slate-700 dark:text-slate-300';
 const proseCls = `${textCls} [&_code]:rounded [&_code]:bg-slate-100 dark:[&_code]:bg-slate-800 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-xs [&_code]:text-blue-600 dark:[&_code]:text-blue-400 [&_h1]:mb-3 [&_h1]:text-xl [&_h1]:font-bold [&_h1]:text-slate-900 dark:[&_h1]:text-white [&_h2]:mb-2 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-slate-900 dark:[&_h2]:text-white [&_ul]:list-disc [&_ul]:list-outside [&_ul]:pl-5 [&_ul]:mb-4 [&_ol]:list-decimal [&_ol]:list-outside [&_ol]:pl-5 [&_ol]:mb-4 [&_p]:mb-4 [&_li>p]:mb-2 [&_li>ul]:mb-0 [&_li>ol]:mb-0 [&_pre]:mb-3 [&_pre]:rounded-lg [&_pre]:bg-slate-100 dark:[&_pre]:bg-slate-950 [&_pre]:p-3 [&_pre]:font-mono [&_pre]:text-xs [&_pre]:text-slate-800 dark:[&_pre]:text-slate-100 [&_blockquote]:border-l [&_blockquote]:border-blue-500 [&_blockquote]:pl-3 [&_blockquote]:italic [&_blockquote]:text-slate-500 dark:[&_blockquote]:text-slate-400`;
 
 /** Panel kanan notes: judul/meta via modal, isi edit inline tanpa scroll internal. */
-export function NoteDetailPanel({ note, onMetaEdit, onDelete, onTogglePin, onToggleArchive, onSaveContent, onEditingChange, onClose }: Props) {
+export function NoteDetailPanel({ note, onMetaEdit, onDelete, onTogglePin, onToggleArchive, onSaveContent, onEditingChange, onClose, listHidden, onToggleList }: Props) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(note.content);
   const [saving, setSaving] = useState(false);
@@ -215,6 +218,18 @@ export function NoteDetailPanel({ note, onMetaEdit, onDelete, onTogglePin, onTog
         {onClose && (
           <button type="button" onClick={onClose} aria-label="Kembali ke daftar catatan" className="-ml-1 shrink-0 rounded-lg p-2.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 dark:text-slate-400 dark:hover:text-slate-200 lg:hidden">
             <ArrowLeft className="h-4 w-4" />
+          </button>
+        )}
+        {onToggleList && (
+          <button
+            type="button"
+            onClick={onToggleList}
+            aria-label={listHidden ? 'Tampilkan daftar catatan' : 'Sembunyikan daftar catatan'}
+            aria-pressed={listHidden}
+            title={`${listHidden ? 'Tampilkan' : 'Sembunyikan'} daftar (Ctrl+\\)`}
+            className="-ml-1 hidden shrink-0 rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200 lg:inline-flex"
+          >
+            {listHidden ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
           </button>
         )}
         <div className="min-w-0 flex-1">
