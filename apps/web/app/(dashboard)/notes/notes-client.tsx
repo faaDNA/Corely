@@ -18,6 +18,8 @@ import { humanDate } from "@/lib/date-label";
 import { isoWIB } from "@/lib/day";
 import { Select } from "@/components/select";
 
+const LIST_KEY = "corely:notes-list-hidden";
+
 export function NotesClient({
   initialNotes,
   initialQ = "",
@@ -78,8 +80,29 @@ export function NotesClient({
 
   // Catatan yang sedang diedit tetap tampil walau filter/pencarian berubah — draft tidak hilang diam-diam.
   const [editingNote, setEditingNote] = useState<{ id: string; dirty: boolean } | null>(null);
+
+  // Desktop: daftar bisa disembunyikan; pilihan diingat per browser. Dibaca setelah mount (hindari hydration mismatch).
+  const [listHidden, setListHidden] = useState(false);
+  useEffect(() => setListHidden(localStorage.getItem(LIST_KEY) === "1"), []);
+  const toggleList = () =>
+    setListHidden((h) => {
+      localStorage.setItem(LIST_KEY, h ? "0" : "1");
+      return !h;
+    });
+  useEffect(() => {
+    // Ctrl/Cmd + \ seperti Notion & VS Code.
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "\\") {
+        e.preventDefault();
+        toggleList();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const pinnedByEdit = editingNote ? notes.find((n) => n.id === editingNote.id) : undefined;
   const selected = pinnedByEdit ?? visible.find((n) => n.id === selectedId) ?? visible[0];
+  const hideList = listHidden && !!selected;
 
   /** true = boleh lanjut (tidak ada draft, atau user setuju membuangnya). */
   function confirmDiscard(): boolean {
@@ -246,8 +269,8 @@ export function NotesClient({
 
       {/* 2-column */}
       <div className="grid gap-4 lg:grid-cols-5">
-        {/* List */}
-        <div className="lg:col-span-2">
+        {/* List — tanpa catatan terpilih daftar selalu tampil (tak ada tombol untuk membukanya lagi) */}
+        <div className={cn("lg:col-span-2", hideList && "lg:hidden")}>
           <div className="space-y-2">
             {visible.length === 0 && (
               <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900/40">
@@ -351,7 +374,7 @@ export function NotesClient({
         {/* Editor / preview — mobile: sheet full-screen yang menutupi daftar */}
         <div
           className={cn(
-            "lg:col-span-3",
+            hideList ? "lg:col-span-5" : "lg:col-span-3",
             sheetOpen
               ? "fixed inset-0 z-40 overflow-y-auto overscroll-contain bg-slate-50 p-3 dark:bg-slate-950 lg:static lg:z-auto lg:overflow-visible lg:bg-transparent lg:p-0"
               : "hidden lg:block",
@@ -367,6 +390,8 @@ export function NotesClient({
               onSaveContent={handleInlineSave}
               onEditingChange={setEditingNote}
               onClose={() => setSheetOpen(false)}
+              listHidden={hideList}
+              onToggleList={toggleList}
             />
           ) : (
             <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white p-12 text-center dark:border-slate-800 dark:bg-slate-900/40">
