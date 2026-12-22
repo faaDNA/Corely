@@ -112,9 +112,10 @@ export function TaskHeatmap({ tasks, projects, today }: { tasks: Task[]; project
                       aria-label={label}
                       aria-pressed={cell.date === selected}
                       className={cn(
-                        'aspect-square rounded-[3px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600',
+                        'aspect-square rounded-[3px] transition-opacity motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600',
                         LEVEL_CLASS[heatLevel(cell.count, max)],
-                        cell.date === selected && 'ring-2 ring-blue-600'
+                        // Ala GitHub: hari terpilih tetap menyala, sisanya diredupkan.
+                        selected && cell.date !== selected && 'opacity-40'
                       )}
                     />
                   );
@@ -131,7 +132,7 @@ export function TaskHeatmap({ tasks, projects, today }: { tasks: Task[]; project
             {LEVEL_CLASS.map((c, i) => (
               <span key={c} role="img" aria-label={levelLabel(i, max) || 'tidak terpakai'} title={levelLabel(i, max) || undefined} className={cn('h-3 w-3 rounded-[3px]', c)} />
             ))}
-            <span className="ml-1">Banyak{max > 0 && ` (${max} tugas)`}</span>
+            <span className="ml-1">Banyak</span>
           </div>
         </div>
 
