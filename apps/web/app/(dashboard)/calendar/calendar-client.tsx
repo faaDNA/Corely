@@ -121,7 +121,7 @@ export function CalendarClient({ tasks, projects, today }: { tasks: Task[]; proj
         {view === 'month' && (
           <div className="p-3">
             <div className="mb-2 grid grid-cols-7 text-center text-[10px] font-semibold uppercase text-slate-500">
-              {['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'].map((d) => <div key={d}>{d}</div>)}
+              {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((d) => <div key={d}>{d}</div>)}
             </div>
             <div className="grid grid-cols-7 gap-1">
               {monthCells.map((d, i) => {
