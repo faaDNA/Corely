@@ -9,18 +9,26 @@ export function fromISO(iso: string): Date {
   return new Date(y, m - 1, d);
 }
 
-/** Minggu (Min–Sab) yang memuat `d`. */
+/** Kolom hari dengan Senin = 0 … Minggu = 6 (minggu mulai Senin). */
+const mondayIndex = (d: Date) => (d.getDay() + 6) % 7;
+
+/** Minggu (Sen–Min) yang memuat `d`. */
 export function weekStartOf(d: Date): Date {
   const out = new Date(d);
-  out.setDate(out.getDate() - out.getDay());
+  out.setDate(out.getDate() - mondayIndex(out));
   return out;
 }
 
-/** 42 sel (6 minggu) untuk bulan yang memuat `d`. */
+/**
+ * Sel bulan yang memuat `d`, mulai Senin. Jumlah baris menyesuaikan bulan (4–6):
+ * tak ada baris yang seluruhnya milik bulan lain.
+ */
 export function monthCellsFor(d: Date): Date[] {
   const start = new Date(d.getFullYear(), d.getMonth(), 1);
-  start.setDate(1 - start.getDay());
-  return Array.from({ length: 42 }, (_, i) => {
+  const offset = mondayIndex(start);
+  const daysInMonth = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  start.setDate(1 - offset);
+  return Array.from({ length: Math.ceil((offset + daysInMonth) / 7) * 7 }, (_, i) => {
     const cell = new Date(start);
     cell.setDate(start.getDate() + i);
     return cell;
