@@ -6,6 +6,7 @@ import { cn } from '@repo/ui';
 import type { Habit, Project, Task } from '@repo/types';
 import { deriveProjectStatus, projectProgress } from '@/lib/project-status';
 import { taskSeries, type Period } from '@/lib/task-series';
+import { TaskHeatmap } from './task-heatmap';
 
 // Recharts (ratusan kB) dimuat belakangan — render skeleton dulu, charts muncul setelah JS selesai download
 const AnalyticsCharts = dynamic(
@@ -42,11 +43,13 @@ export function AnalyticsClient({
   workingTasks,
   projects,
   habits,
+  today,
 }: {
   tasks: Task[];
   workingTasks: Task[];
   projects: Project[];
   habits: Habit[];
+  today: string;
 }) {
   const [period, setPeriod] = useState<Period>('daily');
 
@@ -108,6 +111,8 @@ export function AnalyticsClient({
         projectData={projectData}
         habitData={habitData}
       />
+
+      <TaskHeatmap tasks={tasks} projects={projects} today={today} />
     </div>
   );
 }
