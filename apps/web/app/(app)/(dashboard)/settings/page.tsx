@@ -3,6 +3,8 @@ import { createClient } from '@/lib/supabase/server';
 import { hasPassword } from '@/lib/has-password';
 import { SettingsClient } from './settings-client';
 
+export const metadata = { title: 'Pengaturan' };
+
 export default async function SettingsPage() {
   const profile = await requireProfile();
   // getUser (bukan getClaims): metadata di JWT bisa basi setelah password baru dibuat.
