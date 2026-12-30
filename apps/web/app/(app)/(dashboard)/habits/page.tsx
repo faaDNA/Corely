@@ -4,6 +4,8 @@ import { getHabits } from '@/lib/mappers';
 import { isoWIB } from '@/lib/day';
 import { HabitsClient } from './habits-client';
 
+export const metadata = { title: 'Kebiasaan' };
+
 export default async function HabitsPage() {
   const user = await getUser();
   if (!user) redirect('/login');
