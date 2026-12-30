@@ -182,6 +182,8 @@ function hari() {
   const sinar = rona([[6, '#ff9f45'], [7.4, '#ffc23d'], [13, '#ffd34f'], [16.5, '#ffc04a'], [18.4, '#ff7a45']]), awanAtas = rona([[6, '#fff1e0'], [7.4, '#ffffff'], [16, '#ffffff'], [18, '#ffd9c2'], [19.4, '#4a68aa']]), awanBawah = rona([[6, '#ffbf94'], [7.4, '#ffdcb4'], [10, '#d5e4ff'], [15.5, '#d5e4ff'], [18, '#f29a78'], [19.4, '#35518f']]);
   // jalur matahari: di samping kartu, tidak lewat di belakang judul. [jam, [x, y]] dalam bagian layar.
   const matahari = rona(lebar ? [[6, [-0.02, 0.86]], [7, [0.15, 0.5]], [7.4, [0.17, 0.47]], [9.8, [0.5, 0.39]], [12.4, [0.83, 0.24]], [13.1, [0.845, 0.245]], [16.5, [0.87, 0.4]], [17.8, [0.87, 0.72]], [18.6, [0.87, 1.25]]] : [[6, [-0.2, 0.42]], [7, [0.2, 0.285]], [7.4, [0.23, 0.28]], [12.4, [0.77, 0.27]], [13.1, [0.79, 0.27]], [16.5, [0.82, 0.38]], [17.8, [0.82, 0.66]], [18.6, [0.82, 1]]]);
+  // di ponsel kartunya selebar layar, jadi bulan naik ke celah antara judul dan kartu, bukan di belakang kartu
+  let yBulan = 0; const rembulan = (t) => { const k = halus(jepit((t - 18.8) / 1.6)); return [campur(-0.25, 0.23, k) * W, campur(H * 0.46, yBulan, k)]; };
   // awan: [x saat jam 7, y, kecepatan per jam], semuanya hanyut ke kiri dan muncul lagi dari kanan
   const awan = $$('.awan', sec).map((e, i) => ({ e, a: (lebar ? [[0.03, 0.535, 0.1], [0.79, 0.245, 0.127], [0.13, 0.27, 0.09], [0.88, 0.47, 0.09]] : [[0.02, 0.315, 0.24], [0.68, 0.3, 0.21], [1.1, 0.31, 0.0765]])[i] })), burung = $('.burung', sec), putar = (v, n) => ((v % n) + n) % n;
   let W, H, R, T, B, pas = 1, t = 6.1, jamWarna, atas, bawah; // warna awan dan matahari diganti tiap 5 menit jam di layar
@@ -189,7 +191,8 @@ function hari() {
     const sisa = parseFloat(getComputedStyle(L).paddingBottom); W = L.clientWidth; H = L.clientHeight - sisa; R = lebar ? Math.max(1120, W * 0.76) : 660; T = Math.round(H * (lebar ? 0.71 : 0.74)); B = lebar ? 190 : 104;
     for (const [k, v] of Object.entries({ '--jari': R, '--tanah': T, '--bola': B, '--petak': lebar ? 10 : 6, '--lebar': lebar ? Math.min(520, W * 0.4) : Math.min(330, W - 48) })) L.style.setProperty(k, `${v}px`);
     // layar pendek: kartu dikecilkan supaya tidak menabrak judul
-    pas = Math.min(1, (T - 30 - judul.offsetTop - judul.offsetHeight) / Math.max(...benda.map((b) => (b.isi ? b.isi.offsetHeight : 0))));
+    const bawahJudul = judul.offsetTop + judul.offsetHeight, kartu = Math.max(...benda.map((b) => (b.isi ? b.isi.offsetHeight : 0))); pas = Math.min(1, (T - (lebar ? 30 : 58) - bawahJudul) / kartu);
+    if (!lebar) { const besar = Math.max(56, Math.min(B, (T - 14 - kartu * pas - bawahJudul) * 1.45)); bulan.style.setProperty('--bola', `${besar}px`); yBulan = bawahJudul + 4 + besar / 2; }
     const d = Math.min(devicePixelRatio || 1, 2); cv.width = Math.round(W * d); cv.height = Math.round((H + sisa - T + 4) * d); c.setTransform(d, 0, 0, d, 0, 0);
     bintang.style.setProperty('--titik', Array.from({ length: 46 }, (_, i) => `${Math.round(derau(i, 3) * W)}px ${Math.round(derau(i, 7) * T * 0.92)}px 0 ${derau(i, 11) > 0.75 ? 1 : 0}px rgb(219 230 253 / ${(0.35 + derau(i, 5) * 0.6).toFixed(2)})`).join(','));
   };
@@ -202,7 +205,7 @@ function hari() {
     }
     c.globalAlpha = 1; c.fillStyle = '#2563eb'; c.fillRect(W / 2 - 2, 4, 4, 38);
     L.style.backgroundColor = langit(t); judul.style.color = huruf(t); jam.style.color = warnaTinta; const m = Math.floor(t * 60 + 0.01); jam.textContent = `${String(Math.floor(m / 60)).padStart(2, '0')}.${String(m % 60).padStart(2, '0')}`;
-    const dasar = T + B * 0.55, orbit = (e, s) => { e.style.transform = `translate(${campur(-0.03, 1, s) * W}px, ${dasar - Math.sin(Math.PI * jepit(s)) * (dasar - H * 0.17)}px)`; }; orbit(bulan, (t - 18.3) / 15); bintang.style.opacity = jepit((t - 18.8) / 1.6);
+    const dasar = T + B * 0.55, orbit = (e, s) => { e.style.transform = `translate(${campur(-0.03, 1, s) * W}px, ${dasar - Math.sin(Math.PI * jepit(s)) * (dasar - H * 0.17)}px)`; }; if (lebar) orbit(bulan, (t - 18.3) / 15); else bulan.style.transform = `translate(${rembulan(t).join('px, ')}px)`; bintang.style.opacity = jepit((t - 18.8) / 1.6);
     const [mx, my] = matahari(t); surya.style.transform = `translate(${mx * W}px, ${my * H}px)`; surya.style.visibility = t < 18.6 ? '' : 'hidden';
     const k5 = Math.round(t * 12) / 12; if (k5 !== jamWarna) { jamWarna = k5; atas = awanAtas(k5); bawah = awanBawah(k5); warna(surya, 'backgroundColor', sinar(k5)); } for (const [e, f] of cahaya) { const v = f(t).toFixed(3); warna(e, 'opacity', v); warna(e, 'visibility', v > 0 ? '' : 'hidden'); }
     const redup = jepit((20 - t) / 1.2); // awan hilang sebelum bintang penuh

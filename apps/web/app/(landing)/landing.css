@@ -126,6 +126,7 @@ footer { position: absolute; left: max(24px, 4vw); right: max(24px, 4vw); bottom
   .waktu { grid-template-columns: minmax(0, 1fr); } .saat .isi { padding: 20px 20px 8px; border-radius: 22px; } .saat h3 { font-size: 1.75rem; } .saat p { font-size: 1rem; } .saat ul li { font-size: 0.9375rem; min-height: 46px; gap: 9px; } .saat ul span { font-size: 0.8125rem; }
   .fitur > ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .fitur li { min-height: 206px; padding: 16px; border-radius: 18px; } .fitur h3 { font-size: 1.25rem; } .fitur li p { font-size: 0.9375rem; } .fitur svg { width: 92px; } .fitur header { margin-bottom: 32px; }
   .faq { grid-template-columns: minmax(0, 1fr); gap: 28px; } .faq h2 { max-width: none; } summary { font-size: 1.125rem; min-height: 68px; }
+  .gerak .hari h2 { top: clamp(80px, 12.5svh, 124px); }
   .tutup .lengket { grid-template-columns: minmax(0, 1fr); align-items: end; padding-bottom: 112px; } .ajak { grid-column: 1; padding-inline: 24px; } .ajak p { margin: 16px 0 20px; font-size: 1.125rem; } footer { bottom: 8px; gap: 0 18px; } footer span { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
