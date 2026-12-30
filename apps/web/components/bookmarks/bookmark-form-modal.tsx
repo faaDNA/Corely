@@ -1,102 +1,99 @@
 'use client';
 
-import { Dialog, DialogTitle } from '@/components/dialog';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { X } from 'lucide-react';
-import { Button } from '@repo/ui';
 import type { Bookmark } from '@repo/types';
+import { Dialog } from '@/components/dialog';
+import { Field, fieldProps, FormMessage } from '@/components/field';
 import { Select } from '@/components/select';
+import { SubmitButton } from '@/components/submit-button';
 import { bookmarkSchema, type BookmarkFormValues, BOOKMARK_CATEGORIES, bookmarkCategoryLabel } from './bookmark-schema';
 
 interface Props {
   open: boolean;
   initial?: Bookmark | null;
-  /** Async: modal tetap terbuka sampai selesai; induk menutupnya hanya bila simpan berhasil. */
-  onSubmit: (values: BookmarkFormValues) => void | Promise<void>;
+  /** Mengembalikan pesan gagal; jendela tetap terbuka dan isiannya tidak hilang. Induk menutupnya bila berhasil. */
+  onSubmit: (bookmark: Bookmark) => Promise<string | undefined>;
   onClose: () => void;
 }
 
-const inputCls =
-  'w-full rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-blue-500 focus:outline-none';
+const defaults = (b?: Bookmark | null): BookmarkFormValues => ({
+  title: b?.title ?? '',
+  url: b?.url ?? '',
+  description: b?.description ?? '',
+  category: b?.category ?? BOOKMARK_CATEGORIES[0],
+  tags: b?.tags?.join(', ') ?? '',
+});
 
 export function BookmarkFormModal({ open, initial, onSubmit, onClose }: Props) {
-  const { register, control, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<BookmarkFormValues>({
-    resolver: zodResolver(bookmarkSchema),
-    defaultValues: {
-      title: initial?.title ?? '',
-      url: initial?.url ?? '',
-      description: initial?.description ?? '',
-      category: initial?.category ?? BOOKMARK_CATEGORIES[0],
-      tags: initial?.tags?.join(', ') ?? '',
-    },
-  });
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<BookmarkFormValues>({ resolver: zodResolver(bookmarkSchema), defaultValues: defaults(initial) });
+  const [failed, setFailed] = useState<string>();
 
   useEffect(() => {
-    if (open) {
-      reset({
-        title: initial?.title ?? '',
-        url: initial?.url ?? '',
-        description: initial?.description ?? '',
-        category: initial?.category ?? BOOKMARK_CATEGORIES[0],
-        tags: initial?.tags?.join(', ') ?? '',
-      });
-    }
+    if (!open) return;
+    setFailed(undefined);
+    reset(defaults(initial));
   }, [open, initial, reset]);
 
   if (!open) return null;
 
+  async function submit(v: BookmarkFormValues) {
+    setFailed(undefined);
+    setFailed(
+      await onSubmit({
+        id: initial?.id ?? crypto.randomUUID(),
+        title: v.title,
+        url: v.url,
+        description: v.description || undefined,
+        category: v.category,
+        tags: v.tags ? v.tags.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
+        favorite: initial?.favorite,
+      }),
+    );
+  }
+
+  const known = BOOKMARK_CATEGORIES as readonly string[];
+  const categories = initial && !known.includes(initial.category) ? [initial.category, ...known] : known;
+
   return (
-    <Dialog open={open} onClose={onClose}>
-      <form onSubmit={handleSubmit(onSubmit)} className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 p-6 shadow-2xl">
-        <button type="button" onClick={onClose} className="absolute right-3 top-3 rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200" aria-label="Tutup">
-          <X className="h-4 w-4" />
-        </button>
-        <DialogTitle className="text-lg font-semibold text-slate-900 dark:text-white">{initial ? 'Ubah Bookmark' : 'Bookmark Baru'}</DialogTitle>
-        <div className="mt-4 space-y-4">
-          <div className="space-y-1.5">
-            <label htmlFor="b-title" className="text-xs font-medium text-slate-600 dark:text-slate-300">Judul *</label>
-            <input id="b-title" {...register('title')} className={inputCls} placeholder="Nama situs / sumber" />
-            {errors.title && <p className="text-xs text-red-600 dark:text-red-400">{errors.title.message}</p>}
-          </div>
-          <div className="space-y-1.5">
-            <label htmlFor="b-url" className="text-xs font-medium text-slate-600 dark:text-slate-300">URL *</label>
-            <input id="b-url" {...register('url')} className={inputCls} placeholder="https://..." />
-            {errors.url && <p className="text-xs text-red-600 dark:text-red-400">{errors.url.message}</p>}
-          </div>
-          <div className="space-y-1.5">
-            <label htmlFor="b-desc" className="text-xs font-medium text-slate-600 dark:text-slate-300">Deskripsi</label>
-            <textarea id="b-desc" {...register('description')} rows={2} className={inputCls} placeholder="Catatan singkat..." />
-            {errors.description && <p className="text-xs text-red-600 dark:text-red-400">{errors.description.message}</p>}
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label htmlFor="b-cat" className="text-xs font-medium text-slate-600 dark:text-slate-300">Kategori</label>
-              <Controller
-                control={control}
-                name="category"
-                render={({ field }) => (
-                  <Select
-                    id="b-cat"
-                    value={field.value}
-                    onValueChange={field.onChange}
-                    ariaLabel="Kategori"
-                    options={BOOKMARK_CATEGORIES.map((c) => ({ value: c, label: bookmarkCategoryLabel(c) }))}
-                    className="w-full px-3 py-2 text-sm"
-                  />
-                )}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <label htmlFor="b-tags" className="text-xs font-medium text-slate-600 dark:text-slate-300">Tag (pisahkan koma)</label>
-              <input id="b-tags" {...register('tags')} className={inputCls} placeholder="dokumentasi, react" />
-            </div>
-          </div>
-        </div>
-        <div className="mt-6 flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onClose}>Batal</Button>
-          <Button type="submit" disabled={isSubmitting}>{isSubmitting ? 'Menyimpan…' : initial ? 'Simpan' : 'Tambah'}</Button>
+    <Dialog open={open} onClose={onClose} title={initial ? 'Ubah bookmark' : 'Bookmark baru'}>
+      <form className="form" onSubmit={handleSubmit(submit)} noValidate>
+        <Field id="b-title" label="Judul" full error={errors.title?.message}>
+          <input {...fieldProps('b-title', errors.title)} {...register('title')} placeholder="Nama situs" />
+        </Field>
+        <Field id="b-url" label="Alamat situs" full error={errors.url?.message}>
+          <input {...fieldProps('b-url', errors.url)} type="url" {...register('url')} placeholder="https://" />
+        </Field>
+        <Field id="b-desc" label="Deskripsi" full error={errors.description?.message}>
+          <textarea {...fieldProps('b-desc', errors.description)} {...register('description')} rows={2} placeholder="Boleh dikosongkan" />
+        </Field>
+        <Field id="b-cat" label="Kategori" error={errors.category?.message}>
+          <Controller
+            control={control}
+            name="category"
+            render={({ field }) => (
+              <Select id="b-cat" ariaLabel="Kategori" value={field.value} onValueChange={field.onChange} options={categories.map((c) => ({ value: c, label: bookmarkCategoryLabel(c) }))} />
+            )}
+          />
+        </Field>
+        <Field id="b-tags" label="Tag">
+          <input {...fieldProps('b-tags')} {...register('tags')} placeholder="Pisahkan dengan koma" />
+        </Field>
+        {failed && <FormMessage className="penuh">{failed}</FormMessage>}
+        <div className="acts">
+          <button type="button" className="btn polos" onClick={onClose}>
+            Batal
+          </button>
+          <SubmitButton busy={isSubmitting} busyLabel="Menyimpan">
+            {initial ? 'Simpan perubahan' : 'Simpan bookmark'}
+          </SubmitButton>
         </div>
       </form>
     </Dialog>
