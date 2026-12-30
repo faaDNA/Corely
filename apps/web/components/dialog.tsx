@@ -1,46 +1,40 @@
 'use client';
 
-import type { ReactElement } from 'react';
+import type { ReactNode } from 'react';
 import * as RD from '@radix-ui/react-dialog';
+import { X } from 'lucide-react';
 
 /**
- * Modal bersama (Radix): Esc menutup, fokus terperangkap di dalam & kembali ke pemicu
- * saat ditutup, role="dialog" + aria-modal, klik di luar menutup.
- *
- * `children` = SATU elemen panel (form/div) — dipakai langsung sebagai konten dialog
- * (asChild), jadi markup & gaya panel tiap modal tetap. Panel wajib memuat <DialogTitle>.
- * Saat dibuka, fokus ke input pertama (form) atau tombol pertama (konfirmasi = "Batal").
+ * Jendela bersama (Radix): Esc dan klik di luar menutup, fokus terperangkap di dalam lalu kembali ke pemicunya.
+ * Saat dibuka, fokus ke [data-autofocus] atau isian pertama.
  */
 export function Dialog({
   open,
   onClose,
-  withDescription = false,
+  title,
+  description,
   children,
 }: {
   open: boolean;
   onClose: () => void;
-  /** true bila panel memuat <DialogDescription> — Radix menautkannya via aria-describedby. */
-  withDescription?: boolean;
-  children: ReactElement;
+  title: string;
+  /** Kalimat penjelas di bawah judul, ikut dibacakan pembaca layar. */
+  description?: string;
+  children: ReactNode;
 }) {
   return (
     <RD.Root open={open} onOpenChange={(o) => !o && onClose()}>
       <RD.Portal>
-        <RD.Overlay className="fixed inset-0 z-50 bg-black/60" />
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4 [&>*]:pointer-events-auto">
-          <RD.Content
-            asChild
-            {...(withDescription ? {} : { 'aria-describedby': undefined })}
-            onOpenAutoFocus={(e) => {
-              const field = (e.currentTarget as HTMLElement).querySelector<HTMLElement>(
-                '[data-autofocus], input:not([type=hidden]):not([disabled]), textarea:not([disabled])'
-              );
-              if (field) {
-                e.preventDefault();
-                field.focus();
-              }
-            }}
-          >
+        <RD.Overlay className="tirai" />
+        <div className="bingkai">
+          <RD.Content className="jendela" {...(description ? {} : { 'aria-describedby': undefined })} onOpenAutoFocus={focusFirstField}>
+            <header>
+              <RD.Title>{title}</RD.Title>
+              <RD.Close className="icon-btn" aria-label="Tutup">
+                <X className="ic" aria-hidden />
+              </RD.Close>
+            </header>
+            {description && <RD.Description className="muted">{description}</RD.Description>}
             {children}
           </RD.Content>
         </div>
@@ -49,5 +43,11 @@ export function Dialog({
   );
 }
 
-export const DialogTitle = RD.Title;
-export const DialogDescription = RD.Description;
+function focusFirstField(e: Event) {
+  const field = (e.currentTarget as HTMLElement).querySelector<HTMLElement>(
+    '[data-autofocus], input:not([type=hidden]):not([disabled]), textarea:not([disabled])',
+  );
+  if (!field) return;
+  e.preventDefault();
+  field.focus();
+}

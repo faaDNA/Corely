@@ -1,6 +1,7 @@
 import type { Project, Task, Note, Habit, Bookmark } from '@repo/types';
 import { createClient } from '@/lib/supabase/server';
 import { isoWIB, wibNow } from '@/lib/day';
+import { deriveProjectStatus } from '@/lib/project-status';
 
 // DB snake_case → app camelCase
 
@@ -233,6 +234,36 @@ export async function getBookmarks(userId: string): Promise<Bookmark[]> {
     tags: (r.tags as string[] | null) ?? undefined,
     favorite: (r.favorite as boolean) || undefined,
   }));
+}
+
+export type NavCounts = { tasks: number; projects: number; notes: number; bookmarks: number };
+
+/**
+ * Angka di menu samping: tugas aktif, proyek berjalan, catatan aktif, bookmark. Hanya hiasan: gagal = menu tanpa angka.
+ * ponytail: tugas ditarik dua kolom saja karena status proyek diturunkan dari tugasnya. Pindah ke RPC hitung di
+ * Postgres kalau satu akun punya ribuan tugas.
+ */
+export async function getNavCounts(userId: string): Promise<NavCounts | null> {
+  try {
+    const supabase = await createClient();
+    const count = (table: 'notes' | 'bookmarks') => supabase.from(table).select('id', { count: 'exact', head: true }).eq('user_id', userId);
+    const [taskRes, projectRes, notes, bookmarks] = await Promise.all([
+      supabase.from('tasks').select('status, project_id').eq('user_id', userId).is('deleted_at', null),
+      supabase.from('projects').select('id, on_hold, archived').eq('user_id', userId),
+      count('notes').eq('archived', false),
+      count('bookmarks'),
+    ]);
+    const tasks = rows(taskRes).map((t) => ({ status: t.status, projectId: t.project_id }) as Task);
+    const projects = rows(projectRes).map((p) => ({ id: p.id, onHold: p.on_hold, archived: p.archived }) as Project);
+    return {
+      tasks: tasks.filter((t) => t.status === 'TODO').length,
+      projects: projects.filter((p) => deriveProjectStatus(p, tasks) === 'IN_PROGRESS').length,
+      notes: notes.count ?? 0,
+      bookmarks: bookmarks.count ?? 0,
+    };
+  } catch {
+    return null;
+  }
 }
 
 /** d = jam WIB (lihat wibNow) — getter UTC, bukan lokal. */

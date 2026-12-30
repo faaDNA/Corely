@@ -1,27 +1,14 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Search, CheckSquare, FolderKanban, NotebookPen, Bookmark, CornerDownLeft, X, Loader2 } from 'lucide-react';
-import { cn } from '@repo/ui';
-import type { SearchItem } from '@/components/app-shell';
-import { fetchSearchItems } from '@/app/(dashboard)/search-actions';
+import * as RD from '@radix-ui/react-dialog';
+import { Bookmark, CheckSquare, FolderKanban, NotebookPen, Search, X } from 'lucide-react';
+import { fetchSearchItems, type SearchItem } from '@/app/(app)/(dashboard)/search-actions';
+import { groupBy } from '@/lib/task-sort';
 
-interface Result {
-  id: string;
-  label: string;
-  sub: string;
-  group: string;
-  href: string;
-  icon: React.ReactNode;
-}
-
-const ICONS: Record<string, React.ReactNode> = {
-  project: <FolderKanban className="h-4 w-4" />,
-  note: <NotebookPen className="h-4 w-4" />,
-  bookmark: <Bookmark className="h-4 w-4" />,
-  task: <CheckSquare className="h-4 w-4" />,
-};
+const ICONS = { project: FolderKanban, note: NotebookPen, bookmark: Bookmark, task: CheckSquare };
 
 export function GlobalSearch() {
   const [open, setOpen] = useState(false);
@@ -29,6 +16,7 @@ export function GlobalSearch() {
   const [cursor, setCursor] = useState(0);
   const [items, setItems] = useState<SearchItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const router = useRouter();
 
   // Indeks pencarian diambil hanya saat modal dibuka, bukan tiap navigasi.
@@ -38,9 +26,9 @@ export function GlobalSearch() {
         e.preventDefault();
         setQ('');
         setCursor(0);
-        setOpen((v) => !v);
+        // Jendela lain sedang terbuka: jangan ditumpuk.
+        setOpen((v) => !v && !document.querySelector('[role="dialog"]'));
       }
-      if (e.key === 'Escape') setOpen(false);
     }
     function onOpen() {
       setQ('');
@@ -61,40 +49,29 @@ export function GlobalSearch() {
     if (!open || Date.now() - fetchedAt.current < 60_000) return;
     let alive = true;
     setLoading(true);
+    setFailed(false);
     fetchSearchItems()
       .then((r) => {
         if (!alive) return;
         setItems(r);
         fetchedAt.current = Date.now();
       })
-      .catch(() => { if (alive) setItems([]); })
-      .finally(() => { if (alive) setLoading(false); });
-    return () => { alive = false; };
+      .catch(() => alive && setFailed(true))
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
   }, [open]);
 
-  const results = useMemo<Result[]>(() => {
-    const qq = q.trim().toLowerCase();
-    if (!qq) return [];
-    return items
-      .filter((i) => i.label.toLowerCase().includes(qq) || i.sub.toLowerCase().includes(qq))
-      .map((i) => ({ id: i.id, label: i.label, sub: i.sub, group: i.group, href: i.href, icon: ICONS[i.icon] }));
-  }, [q, items]);
-
   const grouped = useMemo(() => {
-    const map = new Map<string, Result[]>();
-    results.forEach((r) => {
-      const arr = map.get(r.group) ?? [];
-      arr.push(r);
-      map.set(r.group, arr);
-    });
-    return [...map.entries()];
-  }, [results]);
+    const qq = q.trim().toLowerCase();
+    const found = qq ? items.filter((i) => i.label.toLowerCase().includes(qq) || i.sub.toLowerCase().includes(qq)) : [];
+    return groupBy(found, (i) => i.group);
+  }, [q, items]);
+  const flat = grouped.flatMap(([, list]) => list);
 
-  const flat = grouped.flatMap(([, items]) => items);
-
-  function go(r: Result) {
+  function go(r: SearchItem) {
     setOpen(false);
-    setQ('');
     router.push(r.href);
   }
 
@@ -111,76 +88,72 @@ export function GlobalSearch() {
     }
   }
 
-  if (!open) return null;
-
+  let n = -1;
   return (
-    // role="dialog": editor catatan melewatkan Esc saat ada dialog terbuka → satu Esc hanya menutup pencarian.
-    <div role="dialog" aria-modal="true" aria-label="Pencarian" className="fixed inset-0 z-[70] flex items-start justify-center p-4 pt-[12vh]">
-      <div className="absolute inset-0 bg-black/60" onClick={() => setOpen(false)} />
-      <div className="relative w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 shadow-2xl">
-        <div className="flex items-center gap-3 border-b border-slate-200 dark:border-slate-800 px-4 py-3">
-          <Search className="h-4 w-4 text-slate-500" />
-          <input
-            autoFocus
-            value={q}
-            onChange={(e) => { setQ(e.target.value); setCursor(0); }}
-            onKeyDown={onInputKey}
-            aria-label="Cari"
-            placeholder="Cari tugas, proyek, catatan, bookmark..."
-            className="flex-1 bg-transparent text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none"
-          />
-          <kbd className="hidden rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[10px] text-slate-500 dark:border-slate-700 dark:bg-slate-950 md:inline-block">Esc</kbd>
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            aria-label="Tutup pencarian"
-            className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 md:hidden"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="max-h-[50vh] overflow-y-auto p-2">
-          {loading && (
-            <p className="p-4 flex items-center justify-center gap-2 text-center text-xs text-slate-500">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Mengambil data...
-            </p>
-          )}
-          {!loading && !q.trim() && (
-            <p className="p-4 text-center text-xs text-slate-500">
-              Ketik untuk mencari di seluruh data...<span className="hidden md:inline"> (Ctrl+K)</span>
-            </p>
-          )}
-          {!loading && q.trim() && flat.length === 0 && (
-            <p className="p-4 text-center text-xs text-slate-500">Tidak ada hasil untuk &ldquo;{q}&rdquo;</p>
-          )}
-          {grouped.map(([group, items]) => (
-            <div key={group} className="mb-2">
-              <p className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">{group}</p>
-              {items.map((r) => {
-                const idx = flat.indexOf(r);
-                return (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={() => go(r)}
-                    onMouseEnter={() => setCursor(idx)}
-                    className={cn(
-                      'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition',
-                      idx === cursor ? 'bg-blue-600/15 text-blue-700 dark:text-blue-300' : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800/60'
-                    )}
-                  >
-                    <span className="text-slate-500">{r.icon}</span>
-                    <span className="min-w-0 flex-1 truncate font-medium">{r.label}</span>
-                    <span className="truncate text-xs text-slate-500">{r.sub}</span>
-                    {idx === cursor && <CornerDownLeft className="h-3.5 w-3.5 text-slate-500" />}
-                  </button>
-                );
-              })}
+    <RD.Root open={open} onOpenChange={setOpen}>
+      <RD.Portal>
+        <RD.Overlay className="tirai" />
+        <div className="bingkai atas">
+          <RD.Content className="jendela cari-semua" aria-describedby={undefined}>
+            <RD.Title className="sr">Pencarian</RD.Title>
+            <div className="cari-atas">
+              <Search className="ic" aria-hidden />
+              <input
+                type="search"
+                autoComplete="off"
+                value={q}
+                onChange={(e) => {
+                  setQ(e.target.value);
+                  setCursor(0);
+                }}
+                onKeyDown={onInputKey}
+                aria-label="Cari"
+                placeholder="Cari tugas, proyek, catatan, bookmark"
+              />
+              <RD.Close className="icon-btn" aria-label="Tutup pencarian">
+                <X className="ic" aria-hidden />
+              </RD.Close>
             </div>
-          ))}
+            <div className="hasil" aria-live="polite">
+              {!q.trim() ? (
+                <p>Ketik nama tugas, proyek, catatan, atau bookmark.</p>
+              ) : loading ? (
+                <p>Mengambil data...</p>
+              ) : failed ? (
+                <p>Pencarian gagal dimuat. Tutup, lalu buka lagi.</p>
+              ) : flat.length === 0 ? (
+                <p>Tidak ada hasil untuk &ldquo;{q.trim()}&rdquo;.</p>
+              ) : (
+                grouped.map(([group, list]) => (
+                  <Fragment key={group}>
+                    <h3>{group}</h3>
+                    {list.map((r) => {
+                      const i = ++n;
+                      const Icon = ICONS[r.icon];
+                      return (
+                        <Link
+                          key={r.id}
+                          href={r.href}
+                          className={i === cursor ? 'pilihan' : undefined}
+                          ref={i === cursor ? keepVisible : undefined}
+                          onClick={() => setOpen(false)}
+                          onMouseMove={() => i !== cursor && setCursor(i)}
+                        >
+                          <Icon className="ic" aria-hidden />
+                          <span className="potong">{r.label}</span>
+                          <span className="potong">{r.sub}</span>
+                        </Link>
+                      );
+                    })}
+                  </Fragment>
+                ))
+              )}
+            </div>
+          </RD.Content>
         </div>
-      </div>
-    </div>
+      </RD.Portal>
+    </RD.Root>
   );
 }
+
+const keepVisible = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' });

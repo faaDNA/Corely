@@ -2,11 +2,19 @@
 
 import { getUser } from '@/lib/auth';
 import { getBookmarks, getNotes, getProjects, getTasks } from '@/lib/mappers';
-import { deriveProjectStatus, projectProgress } from '@/lib/project-status';
-import type { SearchItem } from '@/components/app-shell';
+import { deriveProjectStatus } from '@/lib/project-status';
 import { PROJECT_STATUS_LABELS } from '@/components/projects/project-schema';
+import { siteHost } from '@/components/bookmarks/bookmark-schema';
 import { noteCategoryLabel } from '@/components/notes/note-schema';
-import { priorityLabel, statusLabel } from '@/components/tasks/task-schema';
+
+export interface SearchItem {
+  id: string;
+  label: string;
+  sub: string;
+  group: string;
+  href: string;
+  icon: 'project' | 'note' | 'bookmark' | 'task';
+}
 
 export async function fetchSearchItems(): Promise<SearchItem[]> {
   const user = await getUser();
@@ -22,7 +30,7 @@ export async function fetchSearchItems(): Promise<SearchItem[]> {
     items.push({
       id: `p-${p.id}`,
       label: p.name,
-      sub: `${projectProgress(p, tasks)}% • ${PROJECT_STATUS_LABELS[deriveProjectStatus(p, tasks) as keyof typeof PROJECT_STATUS_LABELS] ?? deriveProjectStatus(p, tasks)}`,
+      sub: PROJECT_STATUS_LABELS[deriveProjectStatus(p, tasks)],
       group: 'Proyek',
       href: `/projects/${p.id}`,
       icon: 'project',
@@ -34,7 +42,7 @@ export async function fetchSearchItems(): Promise<SearchItem[]> {
       label: n.title,
       sub: noteCategoryLabel(n.category),
       group: 'Catatan',
-      href: `/notes?q=${encodeURIComponent(n.title)}`,
+      href: `/notes?id=${n.id}`,
       icon: 'note',
     });
   }
@@ -42,7 +50,7 @@ export async function fetchSearchItems(): Promise<SearchItem[]> {
     items.push({
       id: `b-${b.id}`,
       label: b.title,
-      sub: b.url,
+      sub: siteHost(b.url),
       group: 'Bookmark',
       href: `/bookmarks?q=${encodeURIComponent(b.title)}`,
       icon: 'bookmark',
@@ -53,7 +61,7 @@ export async function fetchSearchItems(): Promise<SearchItem[]> {
     items.push({
       id: `t-${t.id}`,
       label: t.title,
-      sub: `${statusLabel(t.status)} • ${priorityLabel(t.priority)}`,
+      sub: projects.find((p) => p.id === t.projectId)?.name ?? (t.status === 'COMPLETED' ? 'Selesai' : 'Tanpa proyek'),
       group: 'Tugas',
       href: `/tasks?q=${encodeURIComponent(t.title)}`,
       icon: 'task',
