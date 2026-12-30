@@ -8,7 +8,9 @@ export async function start() {
 const BOBOT = 1.2; // detik sisa dorongan sesudah roda berhenti. Loopsii 1.4, bawaan browser sekitar 0.15.
 const akar = document.documentElement, $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const jepit = (v) => Math.min(1, Math.max(0, v)), campur = (a, b, t) => a + (b - a) * t, halus = (t) => t * t * (3 - 2 * t), lepas = (t) => (t >= 1 ? 1 : 1 - 2 ** (-10 * t));
-const gerak = akar.classList.contains('gerak');
+// Kelasnya dipasang ulang di sini: kalau ekstensi, terjemahan, atau toolbar mengubah halaman sebelum React siap,
+// React menggambar ulang <html> dan kelas `gerak` dari layout.tsx hilang bersama seluruh animasinya.
+const gerak = !matchMedia('(prefers-reduced-motion: reduce)').matches; akar.classList.toggle('gerak', gerak);
 // Pustaka gerak hanya diunduh kalau dipakai.
 const [{ gsap }, { ScrollTrigger }, { SplitText }, { PIL }] = gerak
   ? await Promise.all([import('./vendor/gsap.min.js'), import('./vendor/ScrollTrigger.min.js'), import('./vendor/SplitText.min.js'), import('./pills'), import('./vendor/lenis.min.js')])
