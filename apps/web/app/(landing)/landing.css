@@ -124,5 +124,6 @@ footer { position: absolute; left: max(24px, 4vw); right: max(24px, 4vw); bottom
   .faq { grid-template-columns: minmax(0, 1fr); gap: 28px; } .faq h2 { max-width: none; } summary { font-size: 1.125rem; min-height: 68px; }
   .tutup .lengket { grid-template-columns: minmax(0, 1fr); align-items: end; padding-bottom: 112px; } .ajak { grid-column: 1; padding-inline: 24px; } .ajak p { margin: 16px 0 20px; font-size: 1.125rem; } footer { bottom: 8px; gap: 0 18px; } footer span { width: 100%; }
 }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } .tutup .lengket { background: var(--blue); } }
-html:not(.js) .tutup .lengket { background: var(--blue); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+/* tanpa gerak tidak ada kotak biru yang mengisi kertasnya, jadi latarnya langsung biru */
+html:not(.gerak) .tutup .lengket { background: var(--blue); }
