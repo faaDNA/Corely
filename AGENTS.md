@@ -27,13 +27,14 @@
 
 ## Build & test
 
-- Build: `pnpm -C apps/web build` (harus 15 route hijau).
+- Build: `pnpm -C apps/web build` (semua route harus hijau).
 - Dev: `pnpm -C apps/web dev --turbo`. pnpm 12.8.1, Turborepo.
-- Test retensi: `node --test apps/web/lib/task-retention.test.ts`.
+- Test: `node --test "apps/web/**/*.test.ts"`.
 
 ## Stack
 
-- Next.js 14 App Router, TS, Tailwind `darkMode:'class'`, `@repo/ui`, RHF+Zod, Recharts, `next-themes` (system default).
+- Next.js 15 App Router, React 19, TS, RHF+Zod, `next-themes` (system default, kelas `.dark`).
+- Gaya: CSS biasa, tanpa Tailwind. `app/(app)/papan.css` untuk aplikasi, `app/(landing)/landing.css` untuk halaman depan; dua root layout, jangan dicampur. Aturan visual di `DESIGN.md`.
 - Backend: Supabase via `@supabase/ssr` (`lib/supabase/client.ts` browser, `lib/supabase/server.ts` server). Auth email+password dulu; tombol Google sambung belakangan.
 - Middleware: refresh sesi Supabase + guard route. Tanpa env → fallback dummy `pd_session` agar mock tetap jalan (hapus saat auth nyata live).
 

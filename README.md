@@ -21,10 +21,11 @@ Ruang produktivitas pribadi — tugas, proyek, catatan, bookmark, kebiasaan, dan
 
 ```
 apps/web            Next.js app (App Router)
-  app/              route & API (api/cron/reminders)
+  app/(app)/        halaman aplikasi, masuk/daftar, 404 (gaya: papan.css)
+  app/(landing)/    halaman depan (gaya: landing.css, terpisah)
+  app/api/          cron pengingat (api/cron/reminders)
   lib/              logika domain + test (project-status, task-retention, reminders, ...)
   lib/supabase/     client.ts (browser), server.ts (server), service.ts (service role)
-packages/ui         komponen bersama (@repo/ui)
 packages/types      tipe bersama (@repo/types)
 supabase/migrations/schema.sql   skema database (idempotent)
 ```
@@ -48,12 +49,19 @@ supabase/migrations/schema.sql   skema database (idempotent)
 
 ```powershell
 pnpm -C apps/web build
-node --test apps/web/lib/task-retention.test.ts
+node --test "apps/web/**/*.test.ts"
 ```
 
 ## Stack
 
-Next.js 14 · React 18 · TypeScript · Tailwind CSS · Radix UI · Lucide · next-themes · Recharts · react-hook-form · Zod · Supabase (`@supabase/ssr`) · Web Push · Turborepo · pnpm
+Next.js 15 · React 19 · TypeScript · CSS biasa · Radix UI · Lucide · next-themes · GSAP + Lenis (halaman depan) · react-hook-form · Zod · Supabase (`@supabase/ssr`) · Web Push · Turborepo · pnpm
+
+## Versi
+
+Versi mengikuti `MAJOR.MINOR.PATCH` dan dicatat sebagai tag + Release di GitHub, dibuat di `main` setelah merge dari `develop`.
+
+- **2.x** tampilan Papan (lihat `DESIGN.md`)
+- **1.x** tampilan awal
 
 ## Lisensi
 
