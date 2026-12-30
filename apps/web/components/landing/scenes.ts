@@ -57,7 +57,11 @@ function bidang(cv, ukuran, pusat) {
   b.putih = (letak) => { c.fillStyle = '#ffffff'; for (const q of b.logo) { const [z, dx, dy] = letak(q); if (z <= 0.01) continue; const k = (b.k - 2) * z; c.fillRect(q.x + dx - k / 2, q.y + dy - k / 2, k, k); } };
   return b;
 }
-const bidangTutup = () => bidang($('.tutup canvas'), (w) => (w < 900 ? 15 : 24), (w, h) => (w < 900 ? [w * 0.5, h * 0.29, Math.min(w * 0.34, h * 0.18)] : [w * 0.255, h * 0.47, Math.min(w * 0.19, h * 0.34)]));
+// Di ponsel logonya mengisi ruang antara menu dan judul (48px = cadangan --penuh). Tanpa ruang yang cukup, logonya tidak digambar.
+const bidangTutup = () => bidang($('.tutup canvas'), (w) => (w < 900 ? 15 : 24), (w, h) => {
+  if (w >= 900) return [w * 0.255, h * 0.47, Math.min(w * 0.19, h * 0.34)];
+  const atas = sentuh ? 130 : 82, bawah = $('.ajak').offsetTop - 22, r = Math.min(w * 0.34, (bawah - atas) / 2); return [w * 0.5, (atas + bawah) / 2, r < 48 ? 0 : r];
+});
 
 if (!gerak) { const b = bidangTutup(), lukis = () => { b.ukur(); b.biru(() => 1); b.putih(() => [1, 0, 0]); }; lukis(); addEventListener('resize', lukis); return; }
 
@@ -182,11 +186,11 @@ function hari() {
   const awan = $$('.awan', sec).map((e, i) => ({ e, a: (lebar ? [[0.03, 0.535, 0.1], [0.79, 0.245, 0.127], [0.13, 0.27, 0.09], [0.88, 0.47, 0.09]] : [[0.02, 0.315, 0.24], [0.68, 0.3, 0.21], [1.1, 0.31, 0.0765]])[i] })), burung = $('.burung', sec), putar = (v, n) => ((v % n) + n) % n;
   let W, H, R, T, B, pas = 1, t = 6.1, jamWarna, atas, bawah; // warna awan dan matahari diganti tiap 5 menit jam di layar
   const ukur = () => {
-    W = L.clientWidth; H = L.clientHeight; R = lebar ? Math.max(1120, W * 0.76) : 660; T = Math.round(H * (lebar ? 0.71 : 0.74)); B = lebar ? 190 : 104;
+    const sisa = parseFloat(getComputedStyle(L).paddingBottom); W = L.clientWidth; H = L.clientHeight - sisa; R = lebar ? Math.max(1120, W * 0.76) : 660; T = Math.round(H * (lebar ? 0.71 : 0.74)); B = lebar ? 190 : 104;
     for (const [k, v] of Object.entries({ '--jari': R, '--tanah': T, '--bola': B, '--petak': lebar ? 10 : 6, '--lebar': lebar ? Math.min(520, W * 0.4) : Math.min(330, W - 48) })) L.style.setProperty(k, `${v}px`);
     // layar pendek: kartu dikecilkan supaya tidak menabrak judul
     pas = Math.min(1, (T - 30 - judul.offsetTop - judul.offsetHeight) / Math.max(...benda.map((b) => (b.isi ? b.isi.offsetHeight : 0))));
-    const d = Math.min(devicePixelRatio || 1, 2); cv.width = Math.round(W * d); cv.height = Math.round((H - T + 4) * d); c.setTransform(d, 0, 0, d, 0, 0);
+    const d = Math.min(devicePixelRatio || 1, 2); cv.width = Math.round(W * d); cv.height = Math.round((H + sisa - T + 4) * d); c.setTransform(d, 0, 0, d, 0, 0);
     bintang.style.setProperty('--titik', Array.from({ length: 46 }, (_, i) => `${Math.round(derau(i, 3) * W)}px ${Math.round(derau(i, 7) * T * 0.92)}px 0 ${derau(i, 11) > 0.75 ? 1 : 0}px rgb(219 230 253 / ${(0.35 + derau(i, 5) * 0.6).toFixed(2)})`).join(','));
   };
   const lukis = () => {
