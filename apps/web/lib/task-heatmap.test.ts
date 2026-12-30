@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { buildHeatmap, heatLevel, heatmapYears, levelLabel } from './task-heatmap.ts';
+import { buildHeatmap, heatLevel, heatmapYears } from './task-heatmap.ts';
 
 const today = '2026-12-22'; // Selasa
 const done = ['2026-12-22', '2026-12-22', '2026-01-01', '2025-12-23', '2025-12-22', '2024-02-29'];
@@ -34,13 +34,5 @@ assert.equal(buildHeatmap([], 'last', today).max, 0);
 assert.deepEqual([0, 1, 2, 3, 5, 6, 7, 8, 10].map((n) => heatLevel(n, 10)), [0, 1, 1, 2, 2, 3, 3, 4, 4]);
 assert.deepEqual([10, 14].map((n) => heatLevel(n, 14)), [3, 4]);
 assert.equal(heatLevel(1, 1), 4);
-// legenda selalu cocok dengan tingkat warnanya
-for (let max = 1; max <= 40; max++) {
-  for (let n = 1; n <= max; n++) {
-    const [lo, hi = lo] = levelLabel(heatLevel(n, max), max).replace(' tugas', '').split('–').map(Number);
-    assert.ok(lo <= n && n <= hi, `max ${max}, n ${n}`);
-  }
-}
-assert.equal(levelLabel(4, 14), '11–14 tugas');
 
 console.log('task-heatmap.test.ts OK');

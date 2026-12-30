@@ -4,7 +4,8 @@ import type { Task } from '@repo/types';
 const MONTHS = 5;
 
 export type Period = 'daily' | 'weekly' | 'monthly';
-export type SeriesPoint = { name: string; selesai: number; dibuat: number };
+/** `from` dan `to` = tanggal pertama dan terakhir rentangnya, 'YYYY-MM-DD'. */
+export type SeriesPoint = { name: string; from: string; to: string; selesai: number; dibuat: number };
 
 function iso(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -43,7 +44,7 @@ function bucketRange(period: Period, now: Date): Bucket[] {
 /** Deret harian/mingguan/bulanan dari `completedAt` (selesai) & `createdAt` (dibuat). */
 export function taskSeries(tasks: Task[], period: Period, now: Date = new Date()): SeriesPoint[] {
   return bucketRange(period, now).map((b) => ({
-    name: b.name,
+    ...b,
     selesai: tasks.filter((t) => t.completedAt && t.completedAt >= b.from && t.completedAt <= b.to).length,
     // Aturan domain: TODO yang dihapus keluar statistik; COMPLETED yang dihapus tetap dihitung sampai purge.
     dibuat: tasks.filter(

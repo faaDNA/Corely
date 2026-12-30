@@ -5,6 +5,8 @@ import { getHabits, getProjects, getTasks } from '@/lib/mappers';
 import { purgeExpired, workingTasks } from '@/lib/task-retention';
 import { AnalyticsClient } from './analytics-client';
 
+export const metadata = { title: 'Analitik' };
+
 export default async function AnalyticsPage() {
   const user = await getUser();
   if (!user) redirect('/login');
