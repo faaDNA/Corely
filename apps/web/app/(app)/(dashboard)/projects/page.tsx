@@ -1,7 +1,10 @@
 import { redirect } from 'next/navigation';
 import { getProjects, getTasks } from '@/lib/mappers';
 import { getUser } from '@/lib/auth';
+import { isoWIB } from '@/lib/day';
 import { ProjectsClient } from './projects-client';
+
+export const metadata = { title: 'Proyek' };
 
 export default async function ProjectsPage(props: { searchParams: Promise<{ q?: string }> }) {
   const { q = '' } = await props.searchParams;
@@ -9,5 +12,5 @@ export default async function ProjectsPage(props: { searchParams: Promise<{ q?: 
   if (!user) redirect('/login');
 
   const [projects, tasks] = await Promise.all([getProjects(user.id), getTasks(user.id, { activeOnly: true })]);
-  return <ProjectsClient initialProjects={projects} tasks={tasks} initialQ={q} key={q} />;
+  return <ProjectsClient initialProjects={projects} tasks={tasks} initialQ={q} today={isoWIB()} key={q} />;
 }

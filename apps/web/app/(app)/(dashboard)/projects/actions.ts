@@ -19,6 +19,7 @@ function refresh() {
   revalidatePath('/tasks');
   revalidatePath('/projects/[id]', 'page');
   revalidatePath('/dashboard');
+  revalidatePath('/calendar');
 }
 
 export async function saveProject(project: Project): Promise<{ ok: boolean; error?: string }> {
@@ -33,7 +34,7 @@ export async function saveProject(project: Project): Promise<{ ok: boolean; erro
     const userId = await requireUser();
     // Dirender di <a href>: tolak javascript:/data: yang lolos z.string().url() di client.
     for (const u of [project.repoUrl, project.deployUrl]) {
-      if (u && !isHttpUrl(u)) return { ok: false, error: 'URL harus diawali http:// atau https://.' };
+      if (u && !isHttpUrl(u)) return { ok: false, error: 'Alamat harus diawali http:// atau https://.' };
     }
     const err = await saveOwned(await createClient(), 'projects', project.id, userId, toProjectRow(userId, project));
     if (err) return { ok: false, error: err };
