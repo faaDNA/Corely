@@ -3,9 +3,10 @@ import { getUser } from '@/lib/auth';
 import { getNotes } from '@/lib/mappers';
 import { NotesClient } from './notes-client';
 
-export default async function NotesPage(props: { searchParams: Promise<{ q?: string }> }) {
-  const { q = '' } = await props.searchParams;
+export const metadata = { title: 'Catatan' };
+
+export default async function NotesPage() {
   const user = await getUser();
   if (!user) redirect('/login');
-  return <NotesClient initialNotes={await getNotes(user.id)} initialQ={q} key={q} />;
+  return <NotesClient initialNotes={await getNotes(user.id)} />;
 }

@@ -1,17 +1,22 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type RefObject } from 'react';
 import dynamic from 'next/dynamic';
-const ReactMarkdown = dynamic(() => import('react-markdown'), { ssr: false });
-import { ArrowLeft, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Archive, Pencil, Trash2, Check, X } from 'lucide-react';
-import { cn } from '@repo/ui';
+import { useRouter } from 'next/navigation';
+import { Archive, ArchiveRestore, PanelLeft, Pencil, Pin, Trash2 } from 'lucide-react';
 import type { Note } from '@repo/types';
+import { Dialog } from '@/components/dialog';
+import { BusyDots } from '@/components/submit-button';
 import { toast } from '@/components/toast';
+import { shortDate } from '@/lib/date-label';
 import { TIGHT, withHardBreaks } from '@/lib/markdown';
 import { caretFromRendered } from '@/lib/note-caret';
-import { noteCategoryLabel } from './note-schema';
+import { NOTE_MAX, noteCategoryLabel } from './note-schema';
 
-export const DISCARD_MSG = 'Ada perubahan yang belum disimpan. Buang perubahan?';
+const ReactMarkdown = dynamic(() => import('react-markdown'), { ssr: false });
+
+/** Jalankan `lanjut` sekarang, atau setelah user memutuskan nasib tulisan yang belum disimpan. */
+export type LeaveGuard = (proceed: () => void) => void;
 
 /** Kontainer yang benar-benar menggulung panel: sheet mobile (overflow-y-auto) atau dokumen. */
 function scrollParent(el: HTMLElement | null): HTMLElement {
@@ -66,56 +71,53 @@ function renderedTextBefore(container: HTMLElement, x: number, y: number): strin
 
 interface Props {
   note: Note;
-  onMetaEdit: (note: Note) => void;
-  onDelete: (id: string) => void;
-  onTogglePin: (id: string) => void;
-  onToggleArchive: (id: string) => void;
-  /** Resolve true bila tersimpan di server. */
-  onSaveContent: (id: string, content: string) => Promise<boolean>;
-  /** Laporan ke daftar: catatan mana yang sedang diedit & apakah ada perubahan belum disimpan. */
-  onEditingChange?: (state: { id: string; dirty: boolean } | null) => void;
-  /** Hanya panggil di mobile (sheet overlay): tutup panel dan kembali ke daftar. */
-  onClose?: () => void;
-  /** Desktop: sembunyikan/tampilkan daftar catatan di kiri. */
-  listHidden?: boolean;
-  onToggleList?: () => void;
+  onMetaEdit: () => void;
+  onDelete: () => void;
+  onTogglePin: () => void;
+  onToggleArchive: () => void;
+  /** Mengembalikan pesan gagal, atau kosong bila tersimpan di server. */
+  onSaveContent: (content: string) => Promise<string | void>;
+  /** Laporan ke daftar: catatan mana yang sedang diedit. */
+  onEditingChange: (id: string | null) => void;
+  /** Diisi panel ini. Daftar memanggilnya sebelum membuka catatan lain. */
+  guard: RefObject<LeaveGuard>;
+  /** Layar sempit: kembali ke daftar. */
+  onBack: () => void;
+  listHidden: boolean;
+  onToggleList: () => void;
 }
 
-// Satu set gaya teks untuk tampilan DAN editor: masuk mode edit tidak mengubah huruf/ukuran.
-const textCls = 'text-sm leading-relaxed text-slate-700 dark:text-slate-300';
-
-// List: list-OUTSIDE + pl-5. Item yang dipisah baris kosong ("loose list") dibungkus <p> oleh
-// Markdown; dengan list-inside bullet tertinggal sendirian di baris atas teksnya.
-const proseCls = `${textCls} [&_code]:rounded [&_code]:bg-slate-100 dark:[&_code]:bg-slate-800 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-xs [&_code]:text-blue-600 dark:[&_code]:text-blue-400 [&_h1]:mb-3 [&_h1]:text-xl [&_h1]:font-bold [&_h1]:text-slate-900 dark:[&_h1]:text-white [&_h2]:mb-2 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-slate-900 dark:[&_h2]:text-white [&_ul]:list-disc [&_ul]:list-outside [&_ul]:pl-5 [&_ul]:mb-4 [&_ol]:list-decimal [&_ol]:list-outside [&_ol]:pl-5 [&_ol]:mb-4 [&_p]:mb-4 [&_li>p]:mb-2 [&_li>ul]:mb-0 [&_li>ol]:mb-0 [&_pre]:mb-3 [&_pre]:rounded-lg [&_pre]:bg-slate-100 dark:[&_pre]:bg-slate-950 [&_pre]:p-3 [&_pre]:font-mono [&_pre]:text-xs [&_pre]:text-slate-800 dark:[&_pre]:text-slate-100 [&_blockquote]:border-l [&_blockquote]:border-blue-500 [&_blockquote]:pl-3 [&_blockquote]:italic [&_blockquote]:text-slate-500 dark:[&_blockquote]:text-slate-400`;
-
-/** Panel kanan notes: judul/meta via modal, isi edit inline tanpa scroll internal. */
-export function NoteDetailPanel({ note, onMetaEdit, onDelete, onTogglePin, onToggleArchive, onSaveContent, onEditingChange, onClose, listHidden, onToggleList }: Props) {
+/** Lembar catatan: judul dan kategori lewat jendela, isinya diubah langsung di tempat. */
+export function NoteDetailPanel({ note, onMetaEdit, onDelete, onTogglePin, onToggleArchive, onSaveContent, onEditingChange, guard, onBack, listHidden, onToggleList }: Props) {
+  const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(note.content);
   const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  /** Ada = jendela "Perubahan belum disimpan" terbuka; isinya yang dikerjakan setelah diputuskan. */
+  const [pending, setPending] = useState<{ proceed: () => void } | null>(null);
   const [mod, setMod] = useState('Ctrl');
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const viewRef = useRef<HTMLDivElement>(null);
-  // Diisi saat klik "masuk edit", dipakai sekali di layout effect: gulir & kursor dikunci sebelum paint.
+  // Diisi saat klik "masuk edit", dipakai sekali di layout effect: gulir dan kursor dikunci sebelum paint.
   const entry = useRef<{ scroller: HTMLElement; top: number; caret: number } | null>(null);
 
   const dirty = editing && draft !== note.content;
+  const tooLong = draft.length > NOTE_MAX;
 
   useEffect(() => {
     if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) setMod('⌘');
   }, []);
 
-  // Ganti catatan → keluar mode edit. Hanya saat id berubah: konten baru dari server (mis. setelah
-  // sematkan/arsip) tidak boleh membuang draft yang sedang ditulis. Daftar meminta konfirmasi dulu.
+  // Ganti catatan: keluar mode edit. Hanya saat id berubah: konten baru dari server (mis. setelah
+  // sematkan/arsip) tidak boleh membuang draft yang sedang ditulis. Daftar bertanya dulu lewat `guard`.
   useEffect(() => {
     setEditing(false);
     setDraft(note.content);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [note.id]);
 
-  useEffect(() => {
-    onEditingChange?.(editing ? { id: note.id, dirty } : null);
-  }, [editing, dirty, note.id, onEditingChange]);
+  useEffect(() => onEditingChange(editing ? note.id : null), [editing, note.id, onEditingChange]);
 
   useLayoutEffect(() => {
     const el = areaRef.current;
@@ -127,7 +129,21 @@ export function NoteDetailPanel({ note, onMetaEdit, onDelete, onTogglePin, onTog
     el.focus({ preventScroll: true });
   }, [editing]);
 
-  // Selama ada perubahan belum disimpan: tahan tutup tab/muat ulang & klik tautan ke halaman lain.
+  function leave(proceed: () => void) {
+    if (dirty) setPending({ proceed });
+    else {
+      setEditing(false);
+      proceed();
+    }
+  }
+  const leaveRef = useRef<LeaveGuard>(leave);
+  useEffect(() => {
+    leaveRef.current = leave;
+    guard.current = leave;
+  });
+  useEffect(() => () => void (guard.current = (proceed) => proceed()), [guard]);
+
+  // Selama ada perubahan belum disimpan: tahan tutup tab/muat ulang dan klik tautan ke halaman lain.
   useEffect(() => {
     if (!dirty) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -137,10 +153,9 @@ export function NoteDetailPanel({ note, onMetaEdit, onDelete, onTogglePin, onTog
     const onLinkClick = (e: MouseEvent) => {
       const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
       if (!a || a.target === '_blank' || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      if (!window.confirm(DISCARD_MSG)) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
+      e.preventDefault();
+      e.stopPropagation();
+      leaveRef.current(() => router.push(a.pathname + a.search + a.hash));
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     document.addEventListener('click', onLinkClick, true);
@@ -148,53 +163,47 @@ export function NoteDetailPanel({ note, onMetaEdit, onDelete, onTogglePin, onTog
       window.removeEventListener('beforeunload', onBeforeUnload);
       document.removeEventListener('click', onLinkClick, true);
     };
-  }, [dirty]);
+  }, [dirty, router]);
 
   function startEdit(click?: { x: number; y: number }) {
     const scroller = scrollParent(viewRef.current);
     let caret = note.content.length;
-    if (click && viewRef.current) {
+    if (click && viewRef.current && note.content) {
       const before = renderedTextBefore(viewRef.current, click.x, click.y);
       const total = viewRef.current.textContent?.length || 1;
       if (before !== null) caret = caretFromRendered(note.content, before, before.length / total);
     }
     entry.current = { scroller, top: scroller.scrollTop, caret };
     setDraft(note.content);
+    setFailed(false);
     setEditing(true);
   }
 
-  // klik pada teks yang sedang di-block/drag-select jangan masuk mode edit
+  // Teks yang sedang disorot untuk disalin, atau tautan di dalam catatan, jangan masuk mode edit.
   function startEditFromText(e: ReactMouseEvent) {
-    if (window.getSelection()?.toString()) return;
+    if (window.getSelection()?.toString() || (e.target as Element).closest('a')) return;
     startEdit({ x: e.clientX, y: e.clientY });
   }
 
-  function cancel() {
-    if (dirty && !window.confirm(DISCARD_MSG)) return;
-    setDraft(note.content);
-    setEditing(false);
-  }
-
-  async function save() {
-    if (saving) return;
-    if (draft.length > 5000) {
-      toast('Isi maksimal 5000 karakter.', 'error');
-      return;
-    }
+  /** true = tersimpan. Gagal: tetap di mode edit, tulisan utuh. */
+  async function save(): Promise<boolean> {
+    if (saving || tooLong) return false;
     setSaving(true);
-    const ok = await onSaveContent(note.id, draft);
+    setFailed(false);
+    const error = await onSaveContent(draft);
     setSaving(false);
-    // Gagal → tetap di mode edit, draft utuh (toast error dari pemanggil).
-    if (!ok) return;
+    if (error) {
+      setFailed(true);
+      return false;
+    }
     setEditing(false);
     toast('Isi catatan disimpan.');
+    return true;
   }
 
   // Ctrl/⌘+S di mana pun selama mode edit (cegah dialog "Simpan halaman" browser), Esc = batal.
   const saveRef = useRef(save);
-  const cancelRef = useRef(cancel);
   saveRef.current = save;
-  cancelRef.current = cancel;
   useEffect(() => {
     if (!editing) return;
     const onKey = (e: KeyboardEvent) => {
@@ -203,7 +212,7 @@ export function NoteDetailPanel({ note, onMetaEdit, onDelete, onTogglePin, onTog
         void saveRef.current();
       } else if (e.key === 'Escape' && !document.querySelector('[role="dialog"]')) {
         e.preventDefault();
-        cancelRef.current();
+        leaveRef.current(() => {});
       }
     };
     window.addEventListener('keydown', onKey);
@@ -211,58 +220,47 @@ export function NoteDetailPanel({ note, onMetaEdit, onDelete, onTogglePin, onTog
   }, [editing]);
 
   const rendered = useMemo(() => withHardBreaks(note.content), [note.content]);
+  const listLabel = listHidden ? 'Tampilkan daftar catatan' : 'Sembunyikan daftar catatan';
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/60">
-      <div className="flex items-start gap-1 border-b border-slate-200 p-3 dark:border-slate-800 sm:gap-3 sm:p-4">
-        {onClose && (
-          <button type="button" onClick={onClose} aria-label="Kembali ke daftar catatan" className="-ml-1 shrink-0 rounded-lg p-2.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 dark:text-slate-400 dark:hover:text-slate-200 lg:hidden">
-            <ArrowLeft className="h-4 w-4" />
+    <article className="lembar halaman">
+      <header>
+        <button type="button" className="icon-btn lipat" onClick={onToggleList} aria-pressed={listHidden} aria-label={listLabel} title={`${listLabel} (${mod} + \\)`}>
+          <PanelLeft className="ic" aria-hidden />
+        </button>
+        <button type="button" className="btn polos balik" onClick={() => leave(onBack)}>
+          Semua catatan
+        </button>
+        <span className="acts">
+          <button type="button" className="icon-btn peniti" onClick={onTogglePin} aria-pressed={!!note.pinned} aria-label={note.pinned ? 'Lepas sematan' : 'Sematkan'} title={note.pinned ? 'Lepas sematan' : 'Sematkan'}>
+            <Pin className="ic" aria-hidden />
           </button>
-        )}
-        {onToggleList && (
-          <button
-            type="button"
-            onClick={onToggleList}
-            aria-label={listHidden ? 'Tampilkan daftar catatan' : 'Sembunyikan daftar catatan'}
-            aria-pressed={listHidden}
-            title={`${listHidden ? 'Tampilkan' : 'Sembunyikan'} daftar (Ctrl+\\)`}
-            className="-ml-1 hidden shrink-0 rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200 lg:inline-flex"
-          >
-            {listHidden ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+          <button type="button" className="icon-btn" onClick={onToggleArchive} aria-label={note.archived ? 'Keluarkan dari arsip' : 'Arsipkan'} title={note.archived ? 'Keluarkan dari arsip' : 'Arsipkan'}>
+            {note.archived ? <ArchiveRestore className="ic" aria-hidden /> : <Archive className="ic" aria-hidden />}
           </button>
-        )}
-        <div className="min-w-0 flex-1">
-          <h2 className="sm:text-base text-sm font-semibold text-slate-900 dark:text-white">{note.title}</h2>
-          <div className="mt-1 flex flex-wrap gap-1">
-            <span className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-600 dark:text-slate-400">{noteCategoryLabel(note.category)}</span>
-            {note.tags?.map((t) => (
-              <span key={t} className="rounded bg-purple-500/10 px-1.5 py-0.5 text-[10px] text-purple-600 dark:text-purple-400">#{t}</span>
-            ))}
-          </div>
-        </div>
-        <div className="flex shrink-0 gap-1">
-          <button type="button" onClick={() => onTogglePin(note.id)} aria-label={note.pinned ? 'Lepas sematan' : 'Sematkan'} aria-pressed={note.pinned} className={cn('rounded-lg p-2.5 hover:bg-slate-100 dark:hover:bg-slate-800', note.pinned ? 'text-amber-500 dark:text-amber-400' : 'text-slate-500')}>
-            {note.pinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
+          <button type="button" className="icon-btn" onClick={onMetaEdit} aria-label="Ubah judul, kategori, tag" title="Ubah judul, kategori, tag">
+            <Pencil className="ic" aria-hidden />
           </button>
-          <button type="button" onClick={() => onToggleArchive(note.id)} aria-label={note.archived ? 'Keluarkan dari arsip' : 'Arsipkan'} className={cn('rounded-lg p-2.5 hover:bg-slate-100 dark:hover:bg-slate-800', note.archived ? 'text-amber-500 dark:text-amber-400' : 'text-slate-500')}>
-            <Archive className="h-4 w-4" />
+          <button type="button" className="icon-btn" onClick={onDelete} aria-label={`Hapus ${note.title}`} title="Hapus">
+            <Trash2 className="ic" aria-hidden />
           </button>
-          <button type="button" onClick={() => onMetaEdit(note)} aria-label="Ubah judul, kategori, tag" title="Ubah judul, kategori, tag" className="rounded-lg p-2.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 dark:hover:text-slate-200">
-            <Pencil className="h-4 w-4" />
-          </button>
-          <button type="button" onClick={() => onDelete(note.id)} aria-label={`Hapus ${note.title}`} className="rounded-lg p-2.5 text-slate-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950 dark:hover:text-red-400">
-            <Trash2 className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
+        </span>
+      </header>
 
-      <div className="p-4">
+      <div className="isi">
+        <h2>{note.title}</h2>
+        <p className="meta">
+          <span className="cap">{noteCategoryLabel(note.category)}</span>
+          {note.tags?.map((t) => <span key={t}>#{t}</span>)}
+          {note.updatedAt && <span>Diubah {shortDate(note.updatedAt)}</span>}
+        </p>
+
         {editing ? (
-          <div>
-            {/* Margin negatif = padding: huruf editor tepat di posisi huruf tampilan (tidak bergeser saat masuk edit). */}
+          <>
+            {/* Kelas yang sama dengan tampilan jadinya: hurufnya tidak bergeser saat masuk mode edit. */}
             <textarea
               ref={areaRef}
+              className="prosa tulis"
               value={draft}
               onChange={(e) => {
                 setDraft(e.target.value);
@@ -270,71 +268,91 @@ export function NoteDetailPanel({ note, onMetaEdit, onDelete, onTogglePin, onTog
               }}
               rows={3}
               aria-label="Isi catatan"
-              placeholder="Tulis isi catatan (Markdown)..."
-              className={cn(
-                textCls,
-                '-mx-3 -mt-2 block w-[calc(100%+1.5rem)] resize-none overflow-hidden rounded-lg border border-blue-600 bg-white px-3 py-2 placeholder:text-slate-400 focus:outline-none dark:bg-slate-950 dark:placeholder:text-slate-500'
-              )}
+              placeholder="Tulis di sini"
             />
-            {/* Bar aksi menempel di bawah layar: tak perlu menggulir ke ujung catatan panjang untuk menyimpan. */}
-            <div className="sticky bottom-0 z-10 -mx-4 -mb-4 mt-3 flex items-center gap-2 rounded-b-xl border-t border-slate-200 bg-white/95 px-4 py-2.5 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
-              <span className={cn('text-[11px] tabular-nums', draft.length > 5000 ? 'text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400')}>
-                {draft.length}/5000
+            <div className="simpan">
+              <span className={failed || tooLong ? 'late-text' : undefined} role={failed ? 'alert' : undefined}>
+                {failed
+                  ? 'Gagal menyimpan. Tulisanmu masih ada di sini.'
+                  : draft.length > NOTE_MAX * 0.9
+                    ? `${draft.length.toLocaleString('id-ID')} dari ${NOTE_MAX.toLocaleString('id-ID')} karakter`
+                    : `${mod} + S simpan, Esc batal`}
               </span>
-              <span className="hidden text-[11px] text-slate-500 dark:text-slate-400 sm:inline">
-                · {mod}+S simpan · Esc batal
-              </span>
-              <div className="ml-auto flex gap-2">
-                <button
-                  type="button"
-                  onClick={cancel}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-                >
-                  <X className="h-3.5 w-3.5" />Batal
-                </button>
-                <button
-                  type="button"
-                  onClick={save}
-                  disabled={saving}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-3 text-xs font-medium text-white transition hover:bg-blue-500 disabled:opacity-60"
-                >
-                  <Check className="h-3.5 w-3.5" />{saving ? 'Menyimpan…' : 'Simpan'}
-                </button>
-              </div>
+              <button type="button" className="btn polos" onClick={() => leave(() => {})}>
+                Batal
+              </button>
+              <button type="button" className={`btn primary polos${saving ? ' sibuk' : ''}`} onClick={() => void save()} disabled={saving || tooLong} aria-busy={saving || undefined}>
+                {saving && <BusyDots />}
+                {saving ? 'Menyimpan' : 'Simpan'}
+              </button>
             </div>
-          </div>
+          </>
         ) : (
-          <div className="group relative">
-            <button
-              type="button"
-              onClick={() => startEdit()}
-              aria-label="Ubah isi catatan"
-              title="Klik untuk mengubah isi"
-              className="absolute right-0 top-0 rounded-lg p-2.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 group-focus-within:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-            >
-              <Pencil className="h-3.5 w-3.5" />
-            </button>
-            <div ref={viewRef} onClick={startEditFromText} title="Klik untuk mengubah isi" className="cursor-text">
-              <div className={proseCls}>
+          <>
+            <div ref={viewRef} className="prosa" onClick={startEditFromText} title="Klik untuk mengubah isi">
+              {note.content.trim() ? (
                 <ReactMarkdown
                   components={{
                     p: ({ children }) => {
                       const kids = Array.isArray(children) ? children : [children];
                       const head = kids[0];
                       if (typeof head === 'string' && head.startsWith(TIGHT)) {
-                        return <p className="!mb-0">{[head.slice(1), ...kids.slice(1)]}</p>;
+                        return <p className="rapat-bawah">{[head.slice(1), ...kids.slice(1)]}</p>;
                       }
                       return <p>{children}</p>;
                     },
+                    a: ({ href, children }) => (
+                      <a href={href} target="_blank" rel="noreferrer">
+                        {children}
+                      </a>
+                    ),
                   }}
                 >
-                  {rendered || '*Kosong — klik untuk menulis...*'}
+                  {rendered}
                 </ReactMarkdown>
-              </div>
+              ) : (
+                <p className="muted">Masih kosong. Klik di sini untuk mulai menulis.</p>
+              )}
             </div>
-          </div>
+            {/* Jalan masuk untuk papan ketik; tetikus cukup klik isinya. */}
+            <button type="button" className="btn polos ubah-isi" onClick={() => startEdit()}>
+              Ubah isi
+            </button>
+          </>
         )}
       </div>
-    </div>
+
+      <Dialog open={!!pending} onClose={() => setPending(null)} title="Perubahan belum disimpan" description="Isi catatan ini sudah kamu ubah. Simpan dulu sebelum lanjut?">
+        <div className="acts putusan">
+          <button
+            type="button"
+            className="btn danger"
+            onClick={() => {
+              setEditing(false);
+              setDraft(note.content);
+              setPending(null);
+              pending?.proceed();
+            }}
+          >
+            Buang perubahan
+          </button>
+          <button type="button" className="btn polos" onClick={() => setPending(null)} data-autofocus>
+            Lanjut menulis
+          </button>
+          <button
+            type="button"
+            className="btn primary polos"
+            disabled={saving || tooLong}
+            onClick={async () => {
+              const ok = await save();
+              setPending(null);
+              if (ok) pending?.proceed();
+            }}
+          >
+            {saving ? 'Menyimpan' : 'Simpan'}
+          </button>
+        </div>
+      </Dialog>
+    </article>
   );
 }
