@@ -1,15 +1,15 @@
 'use client';
 
-import { Dialog, DialogTitle } from '@/components/dialog';
-import { useEffect, useRef, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { X } from 'lucide-react';
-import { Button, cn } from '@repo/ui';
-import type { Project, Task } from '@repo/types';
+import type { Project, Task, TaskPriority } from '@repo/types';
+import { Dialog } from '@/components/dialog';
+import { Field, fieldProps, FormMessage, Segments } from '@/components/field';
 import { Select } from '@/components/select';
+import { SubmitButton } from '@/components/submit-button';
 import { taskSchema, type TaskFormValues, PRIORITY_LABELS, withProjectDeadline, dueDateIssue } from './task-schema';
-import { humanDate } from '@/lib/date-label';
+import { dayMonth, shortDate } from '@/lib/date-label';
 import { isoWIB } from '@/lib/day';
 
 interface Props {
@@ -17,15 +17,18 @@ interface Props {
   initial?: Task | null;
   defaultProjectId?: string;
   projects: Project[];
-  /** Async: modal tetap terbuka sampai selesai; induk menutupnya hanya bila simpan berhasil. */
-  onSubmit: (values: TaskFormValues) => void | Promise<void>;
+  /** Mengembalikan pesan gagal; jendela tetap terbuka dan isiannya tidak hilang. Induk menutupnya bila berhasil. */
+  onSubmit: (values: TaskFormValues) => Promise<string | undefined>;
   onClose: () => void;
 }
 
-const inputCls =
-  'w-full rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-blue-500 focus:outline-none';
+const DATE_MODES = [
+  ['none', 'Tanpa tanggal'],
+  ['deadline', 'Tenggat'],
+  ['schedule', 'Jadwal'],
+] as const;
 
-/** `none` hanya untuk form — tugas lama tanpa tanggal jadi 'none' supaya tidak disangka 'deadline'. */
+/** `none` hanya untuk form: tugas lama tanpa tanggal jadi 'none' supaya tidak disangka 'deadline'. */
 function initDateMode(t?: Task | null): 'none' | 'deadline' | 'schedule' {
   return t?.dueDate ? t.dateMode ?? 'deadline' : 'none';
 }
@@ -45,6 +48,27 @@ function initValues(initial: Task | null | undefined, projectId: string): TaskFo
   };
 }
 
+/** Isian form → Task untuk disimpan. Status dan tanggal selesai diurus halaman pemanggil. */
+export function taskFromForm(values: TaskFormValues, initial?: Task | null): Task {
+  const dated = values.dateMode !== 'none';
+  return {
+    id: initial?.id ?? crypto.randomUUID(), // dibuat di browser: id tetap sama setelah data server tiba
+    title: values.title,
+    description: values.description || undefined,
+    status: initial?.status ?? 'TODO',
+    priority: values.priority as TaskPriority,
+    dueDate: (dated && values.dueDate) || undefined,
+    dueTime: (dated && values.dueTime) || undefined,
+    dateMode: values.dateMode === 'none' ? undefined : values.dateMode,
+    dueInherited: values.dueInherited,
+    projectId: values.projectId || undefined,
+    tags: values.tags ? values.tags.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
+    completedAt: initial?.completedAt,
+    createdAt: initial?.createdAt,
+    createdAtTs: initial?.createdAtTs,
+  };
+}
+
 export function TaskFormModal({ open, initial, defaultProjectId, projects, onSubmit, onClose }: Props) {
   const startProject = initial?.projectId ?? defaultProjectId ?? '';
   const {
@@ -61,24 +85,26 @@ export function TaskFormModal({ open, initial, defaultProjectId, projects, onSub
     resolver: zodResolver(taskSchema),
     defaultValues: initValues(initial, startProject),
   });
+  const [failed, setFailed] = useState<string>();
 
   const dateMode = watch('dateMode');
   const projectDeadline = projects.find((p) => p.id === watch('projectId'))?.deadline;
 
   const today = isoWIB();
-  /** Tanggal hasil warisan deadline proyek — bertahan bila simpan gagal karena field lain, agar tak dicek ulang. */
+  /** Tanggal hasil warisan tenggat proyek: bertahan bila simpan gagal karena isian lain, agar tak dicek ulang. */
   const inherited = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     if (!open) return;
     inherited.current = undefined;
+    setFailed(undefined);
     reset(initValues(initial, startProject));
   }, [open, initial, startProject, reset]);
 
-  /** Saat simpan: tanpa tanggal + proyek ber-deadline → isi deadline proyek dulu, baru validasi form. */
+  /** Saat simpan: tanpa tanggal + proyek bertenggat → isi tenggat proyek dulu, baru validasi form. */
   function onFormSubmit(e: FormEvent<HTMLFormElement>) {
     const v = getValues();
-    // Tanggal warisan yang tak diubah user tetap "ikut proyek": diisi ulang dari proyek terpilih (bisa pindah proyek).
+    // Tanggal warisan yang tak diubah tetap "ikut proyek": diisi ulang dari proyek terpilih (bisa pindah proyek).
     const untouched = !!initial?.dueInherited && v.dateMode !== 'none' && v.dueDate === initial.dueDate;
     const fill = withProjectDeadline(untouched ? { ...v, dueDate: '' } : v, projectDeadline);
     if (fill) {
@@ -86,152 +112,119 @@ export function TaskFormModal({ open, initial, defaultProjectId, projects, onSub
       setValue('dateMode', fill.dateMode);
       setValue('dueDate', fill.dueDate);
     }
-    // Ikut proyek hanya bila tanggal hasil warisan; tanggal yang diketik user = manual (tak ikut berubah).
+    // Ikut proyek hanya bila tanggal hasil warisan; tanggal yang diketik sendiri = manual (tak ikut berubah).
     setValue('dueInherited', fill ? true : !!v.dueDate && v.dueDate === inherited.current);
     return handleSubmit(submit)(e);
   }
 
   async function submit(values: TaskFormValues) {
-    // Tanggal warisan deadline proyek tak dicek (deadline proyek bisa sudah lewat). Server cek ulang batas atas.
-    const issue = values.dueDate === inherited.current || values.dateMode === 'none'
-      ? null
-      : dueDateIssue(values.dueDate, { today, initialDue: initial?.dueDate, projectDeadline });
+    // Tanggal warisan tak dicek (tenggat proyek bisa sudah lewat). Server cek ulang batas atas.
+    const issue =
+      values.dueDate === inherited.current || values.dateMode === 'none'
+        ? null
+        : dueDateIssue(values.dueDate, { today, initialDue: initial?.dueDate, projectDeadline });
     if (issue) {
       setError('dueDate', {
-        message: issue === 'past'
-          ? 'Tanggal tidak boleh sebelum hari ini.'
-          : `Maksimal ${humanDate(projectDeadline!, today)} (deadline proyek).`,
+        message: issue === 'past' ? 'Tanggal tidak boleh sebelum hari ini.' : `Maksimal ${shortDate(projectDeadline!)}, tenggat proyeknya.`,
       });
       return;
     }
-    await onSubmit(values);
+    setFailed(await onSubmit(values));
   }
 
   if (!open) return null;
 
   return (
-    <Dialog open={open} onClose={onClose}>
-      <form
-        onSubmit={onFormSubmit}
-        className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 p-6 shadow-2xl"
-      >
-        <button
-          type="button"
-          onClick={onClose}
-          className="absolute right-3 top-3 rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-          aria-label="Tutup"
-        >
-          <X className="h-4 w-4" />
-        </button>
+    <Dialog open={open} onClose={onClose} title={initial ? 'Ubah tugas' : 'Tugas baru'}>
+      <form className="form tugas" onSubmit={onFormSubmit} noValidate>
+        <Field id="t-title" label="Judul" full error={errors.title?.message}>
+          <input {...fieldProps('t-title', errors.title)} {...register('title')} placeholder="Apa yang harus dikerjakan?" />
+        </Field>
+        <Field id="t-desc" label="Deskripsi" full error={errors.description?.message}>
+          <textarea {...fieldProps('t-desc', errors.description)} {...register('description')} rows={2} placeholder="Boleh dikosongkan" />
+        </Field>
 
-        <DialogTitle className="text-lg font-semibold text-slate-900 dark:text-white">{initial ? 'Ubah Tugas' : 'Tugas Baru'}</DialogTitle>
+        <Segments legend="Waktu">
+          {DATE_MODES.map(([value, label]) => (
+            <label key={value}>
+              <input
+                type="radio"
+                className="sr"
+                value={value}
+                {...register('dateMode', {
+                  // Tanggalnya langsung terisi hari ini, tinggal digeser.
+                  onChange: () => !getValues('dueDate') && setValue('dueDate', today),
+                })}
+              />
+              {label}
+            </label>
+          ))}
+        </Segments>
+        {dateMode !== 'none' && (
+          <>
+            <Field id="t-due" label="Tanggal" className="tanggal" error={errors.dueDate?.message}>
+              <input
+                {...fieldProps('t-due', errors.dueDate)}
+                type="date"
+                // Tugas lama yang sudah lewat tetap bisa dibuka tanpa dipaksa ganti tanggal.
+                min={initial?.dueDate && initial.dueDate < today ? initial.dueDate : today}
+                max={projectDeadline}
+                {...register('dueDate')}
+              />
+            </Field>
+            <Field id="t-time" label="Jam WIB (opsional)" className="tanggal">
+              <input {...fieldProps('t-time')} type="time" {...register('dueTime')} />
+            </Field>
+          </>
+        )}
 
-        <div className="mt-4 space-y-4">
-          <div className="space-y-1.5">
-            <label htmlFor="t-title" className="text-xs font-medium text-slate-600 dark:text-slate-300">Judul *</label>
-            <input id="t-title" {...register('title')} className={inputCls} placeholder="Apa yang harus dikerjakan?" />
-            {errors.title && <p className="text-xs text-red-600 dark:text-red-400">{errors.title.message}</p>}
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="t-desc" className="text-xs font-medium text-slate-600 dark:text-slate-300">Deskripsi</label>
-            <textarea id="t-desc" {...register('description')} rows={2} className={inputCls} placeholder="Detail opsional..." />
-            {errors.description && <p className="text-xs text-red-600 dark:text-red-400">{errors.description.message}</p>}
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="t-priority" className="text-xs font-medium text-slate-600 dark:text-slate-300">Prioritas</label>
-            <Controller
-              control={control}
-              name="priority"
-              render={({ field }) => (
-                <Select
-                  id="t-priority"
-                  value={field.value}
-                  onValueChange={field.onChange}
-                  ariaLabel="Prioritas"
-                  options={Object.entries(PRIORITY_LABELS).map(([v, l]) => ({ value: v, label: l }))}
-                  className="w-full px-3 py-2 text-sm"
-                />
-              )}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">Tipe Waktu</label>
-            <div className="flex flex-wrap gap-4 pt-1 text-xs text-slate-600 dark:text-slate-300">
-              <label className="flex items-center gap-1.5">
-                <input type="radio" value="none" {...register('dateMode')} className="text-blue-600" />
-                Tanpa tanggal
-              </label>
-              <label className="flex items-center gap-1.5">
-                <input type="radio" value="deadline" {...register('dateMode')} className="text-blue-600" />
-                Tenggat (batas waktu)
-              </label>
-              <label className="flex items-center gap-1.5">
-                <input type="radio" value="schedule" {...register('dateMode')} className="text-blue-600" />
-                Jadwal (hari-H + jam)
-              </label>
-            </div>
-          </div>
-
-          {dateMode !== 'none' && (
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label htmlFor="t-due" className="text-xs font-medium text-slate-600 dark:text-slate-300">Tanggal *</label>
-                <input
-                  id="t-due"
-                  type="date"
-                  // tugas lama yang sudah lewat tetap bisa dibuka tanpa dipaksa ganti tanggal
-                  min={initial?.dueDate && initial.dueDate < today ? initial.dueDate : today}
-                  max={projectDeadline}
-                  {...register('dueDate')}
-                  className={inputCls}
-                />
-                {errors.dueDate && <p className="text-xs text-red-600 dark:text-red-400">{errors.dueDate.message}</p>}
-              </div>
-              <div className="space-y-1.5">
-                <label htmlFor="t-time" className="text-xs font-medium text-slate-600 dark:text-slate-300">Jam (WIB, opsional)</label>
-                <input id="t-time" type="time" {...register('dueTime')} className={inputCls} />
-              </div>
-            </div>
-          )}
-
-          <div className="space-y-1.5">
-            <label htmlFor="t-project" className="text-xs font-medium text-slate-600 dark:text-slate-300">Proyek</label>
-            <Controller
-              control={control}
-              name="projectId"
-              render={({ field }) => (
-                <Select
-                  id="t-project"
-                  value={field.value ?? ''}
-                  onValueChange={field.onChange}
-                  ariaLabel="Proyek"
-                  options={[
-                    { value: '', label: 'Tanpa proyek' },
-                    ...projects.map((p) => ({ value: p.id, label: p.name })),
-                  ]}
-                  className="w-full px-3 py-2 text-sm"
-                />
-              )}
-            />
-            {projectDeadline && (
-              <p className="text-xs text-slate-500">
-                Deadline proyek: {humanDate(projectDeadline, today)}. Tanpa tanggal → otomatis ikut deadline ini saat disimpan.
-              </p>
+        <Field id="t-project" label="Proyek">
+          <Controller
+            control={control}
+            name="projectId"
+            render={({ field }) => (
+              <Select
+                id="t-project"
+                ariaLabel="Proyek"
+                value={field.value ?? ''}
+                onValueChange={field.onChange}
+                options={[
+                  { value: '', label: 'Tanpa proyek', icon: <i className="sq nihil" /> },
+                  ...projects.map((p) => ({
+                    value: p.id,
+                    label: p.name,
+                    icon: <i className="sq project" />,
+                    hint: p.archived ? 'Diarsipkan' : p.onHold ? 'Dijeda' : p.deadline ? dayMonth(p.deadline) : 'Tanpa tenggat',
+                  })),
+                ]}
+              />
             )}
-          </div>
+          />
+        </Field>
+        <Segments legend="Prioritas" className="setengah">
+          {Object.entries(PRIORITY_LABELS).map(([value, label]) => (
+            <label key={value}>
+              <input type="radio" className="sr" value={value} {...register('priority')} />
+              {label}
+            </label>
+          ))}
+        </Segments>
+        <p className="small muted penuh ikut" aria-live="polite">
+          {projectDeadline && `Tenggat proyek: ${shortDate(projectDeadline)}.${dateMode === 'none' ? ' Tugas tanpa tanggal otomatis ikut tenggat ini.' : ''}`}
+        </p>
 
-          <div className="space-y-1.5">
-            <label htmlFor="t-tags" className="text-xs font-medium text-slate-600 dark:text-slate-300">Tag (pisahkan koma, opsional)</label>
-            <input id="t-tags" {...register('tags')} className={inputCls} placeholder="penting, kuliah" />
-          </div>
-        </div>
+        <Field id="t-tags" label="Tag" full>
+          <input {...fieldProps('t-tags')} {...register('tags')} placeholder="Pisahkan dengan koma" />
+        </Field>
 
-        <div className="mt-6 flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onClose}>Batal</Button>
-          <Button type="submit" disabled={isSubmitting}>{isSubmitting ? 'Menyimpan…' : initial ? 'Simpan Perubahan' : 'Tambah Tugas'}</Button>
+        {failed && <FormMessage className="penuh">{failed}</FormMessage>}
+        <div className="acts">
+          <button type="button" className="btn polos" onClick={onClose}>
+            Batal
+          </button>
+          <SubmitButton busy={isSubmitting} busyLabel="Menyimpan">
+            {initial ? 'Simpan perubahan' : 'Simpan tugas'}
+          </SubmitButton>
         </div>
       </form>
     </Dialog>

@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { requireUserId } from '@/lib/auth';
 import { toTaskRow } from '@/lib/mappers';
 import { isoWIB } from '@/lib/day';
-import { humanDate } from '@/lib/date-label';
+import { shortDate } from '@/lib/date-label';
 import { saveOwned } from '@/lib/save-owned';
 import { clock, firstError, isoDate, oneOf, tagList, text } from '@/lib/validate';
 
@@ -17,6 +17,7 @@ function refresh() {
   revalidatePath('/tasks');
   revalidatePath('/projects');
   revalidatePath('/dashboard');
+  revalidatePath('/calendar');
   // Detail proyek ikut di-render ulang dalam respons action → client tak perlu router.refresh().
   revalidatePath('/projects/[id]', 'page');
 }
@@ -50,7 +51,7 @@ export async function saveTask(task: Task): Promise<{ ok: boolean; error?: strin
     const inherit = !!task.dueInherited && !!deadline;
     // Tanggal manual tugas proyek tak boleh melewati deadline proyek (lebih cepat boleh).
     if (!inherit && deadline && task.dueDate && task.dueDate > deadline) {
-      return { ok: false, error: `Tanggal tugas melewati deadline proyek (${humanDate(deadline, isoWIB())}).` };
+      return { ok: false, error: `Maksimal ${shortDate(deadline)}, tenggat proyeknya.` };
     }
     const row = toTaskRow(userId, task);
     row.due_inherited = inherit;

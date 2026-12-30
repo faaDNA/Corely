@@ -1,7 +1,10 @@
 import { redirect } from 'next/navigation';
 import { getTasks, getProjects } from '@/lib/mappers';
 import { getUser } from '@/lib/auth';
+import { isoWIB } from '@/lib/day';
 import { TasksClient } from './tasks-client';
+
+export const metadata = { title: 'Tugas' };
 
 export default async function TasksPage(props: { searchParams: Promise<{ q?: string }> }) {
   const { q = '' } = await props.searchParams;
@@ -10,5 +13,5 @@ export default async function TasksPage(props: { searchParams: Promise<{ q?: str
 
   const [tasks, projects] = await Promise.all([getTasks(user.id, { activeOnly: true }), getProjects(user.id)]);
 
-  return <TasksClient initialTasks={tasks} projects={projects} initialQ={q} key={q} />;
+  return <TasksClient initialTasks={tasks} projects={projects} initialQ={q} today={isoWIB()} key={q} />;
 }
