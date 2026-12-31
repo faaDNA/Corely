@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import localFont from 'next/font/local';
+import { bidang, gambarPembuka, pasangPembuka } from '@/components/landing/pembuka';
 import './landing.css';
 
 const onest = localFont({ src: '../fonts/onest.woff2', weight: '100 900', variable: '--font-onest', display: 'swap' });
@@ -19,6 +20,7 @@ const BEFORE_PAINT = `(() => {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   let buka = false; try { buka = !location.hash && !sessionStorage.getItem('corely-pembuka'); } catch {}
   document.documentElement.classList.add('gerak', buka ? 'buka' : 'masuk');
+  if (buka) (${pasangPembuka})(${bidang}, ${gambarPembuka});
 })();`;
 
 /** Layout akar landing, terpisah dari aplikasi: CSS dan mesin scroll-nya tidak boleh terbawa ke dashboard. */

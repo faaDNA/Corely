@@ -11,6 +11,7 @@ export function Scenes() {
     started = true;
     import('./scenes').then((m) => m.start()).catch((e) => {
       console.error(e);
+      (window as { __pembuka?: { beres: (langsung: boolean) => void } }).__pembuka?.beres(true);
       document.documentElement.classList.remove('gerak', 'buka');
     });
   }, []);

@@ -4,6 +4,8 @@
 //
 // Satu fungsi per adegan, urut dari atas halaman ke bawah. Scroll memakai Lenis, gerak memakai GSAP ScrollTrigger.
 // Semua pin memakai position: sticky, bukan pin buatan skrip. GSAP: https://gsap.com/standard-license, Lenis: MIT.
+import { bidang } from './pembuka';
+
 export async function start() {
 const BOBOT = 1.2; // detik sisa dorongan sesudah roda berhenti. Loopsii 1.4, bawaan browser sekitar 0.15.
 const akar = document.documentElement, $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -24,39 +26,8 @@ const petak = $$('.petak7 i'), isiPetak = (n) => { petak.forEach((e, i) => e.cla
 let dicentang = false, maju4 = 4; isiPetak(4);
 $('.centang').addEventListener('click', (e) => { dicentang = !dicentang; e.currentTarget.setAttribute('aria-pressed', dicentang); isiPetak(maju4 + (dicentang ? 1 : 0)); });
 
-// Logo versi putih (C tiga lembar + centang) sebagai kotak: mengembalikan urutan goresan 0..1 untuk sebuah titik, atau -1 kalau di luar logo.
-// Satuannya sama dengan MARK di components/logo.tsx dengan titik nol di pusat huruf C. k = lebar satu kotak, supaya celah logo tidak hilang di kotak besar.
-const goresan = (x, y, k) => {
-  const T = 14.5, miring = (x + y - 16) * Math.SQRT1_2, turun = (x - y) * Math.SQRT1_2; // jarak ke garis panjang centang, dan posisi di sepanjang garis itu
-  if (Math.abs(miring) < T && turun > -15.6 - T && turun < 108.9) return campur(0.73, 1, jepit((turun + 15.6) / 124.5));
-  if (Math.abs(turun + 15.6) < T && miring > -42.4 && miring < T) return campur(0.62, 0.73, jepit((miring + 42.4) / 42.4));
-  const a = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360, celah = Math.min(Math.abs(x - y), Math.abs(x + y)) * Math.SQRT1_2;
-  if (Math.abs(Math.hypot(x, y) - 64) > T || a < 45 || a > 335 || (a > 225 && miring > -T - Math.max(10, k * 0.9)) || (x < 0 && celah < Math.max(3.5, k * 0.36))) return -1;
-  return (a - 45) / 277 * 0.62;
-};
 const derau = (i, j) => { const v = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453; return v - Math.floor(v); };
 
-// Bidang kotak. Dipakai dua kali: pembuka (biru pecah menjadi kertas) dan penutup (kertas terisi biru).
-function bidang(cv, ukuran, pusat) {
-  const c = cv.getContext('2d'), b = { W: 0, H: 0, s: 0, sel: [], logo: [], c }; let salin = null;
-  b.ukur = () => {
-    const d = Math.min(devicePixelRatio || 1, 2); b.W = cv.clientWidth; b.H = cv.clientHeight; cv.width = Math.round(b.W * d); cv.height = Math.round(b.H * d); c.setTransform(d, 0, 0, d, 0, 0);
-    const s = b.s = ukuran(b.W), [px, py, r] = pusat(b.W, b.H), v = r / 85, x0 = (b.W / 2) % s - s, ox = x0 + Math.round((px - 6 * v - x0) / s) * s, oy = Math.round(py / s) * s; salin = null; b.sel = []; b.logo = []; b.ox = ox; b.oy = oy;
-    for (let j = 0; j * s < b.H; j++) for (let i = 0; x0 + i * s < b.W; i++) {
-      const x = x0 + i * s + s / 2, y = j * s + s / 2, q = { x, y, n: derau(i, j), e: 0, d: Math.hypot(x - b.W / 2, y - b.H / 2) / Math.hypot(b.W / 2, b.H / 2) };
-      b.sel.push(q);
-    }
-    // kotak logo setengah ukuran kotak latar, supaya celah antarlembarnya terbaca
-    const k = b.k = s / 2, m = Math.ceil(104 * v / k);
-    for (let j = -m; j < m; j++) for (let i = -m; i < m; i++) { const x = (i + 0.5) * k, y = (j + 0.5) * k, u = goresan(x / v, y / v, k / v); if (u >= 0) b.logo.push({ x: ox + x, y: oy + y, u, n: derau(i + 99, j + 99) }); }
-  };
-  // latar yang sudah penuh digambar sekali ke kanvas cadangan, lalu disalin tiap bingkai: jauh lebih ringan daripada ribuan kotak
-  b.penuh = () => { if (!salin) { salin = document.createElement('canvas'); salin.width = cv.width; salin.height = cv.height; const a = salin.getContext('2d'); a.setTransform(c.getTransform()); warnai(a, () => 1); } c.drawImage(salin, 0, 0, b.W, b.H); };
-  b.biru = (isi) => warnai(c, isi);
-  const warnai = (c, isi) => { for (const q of b.sel) { const f = isi(q); if (f <= 0) continue; const z = b.s * f + (f > 0.97 ? 0.7 : 0); c.fillStyle = q.n > 0.82 ? '#1f5ae0' : q.n < 0.1 ? '#2d6bf0' : '#2563eb'; c.fillRect(q.x - z / 2, q.y - z / 2, z, z); } };
-  b.putih = (letak) => { c.fillStyle = '#ffffff'; for (const q of b.logo) { const [z, dx, dy] = letak(q); if (z <= 0.01) continue; const k = (b.k - 2) * z; c.fillRect(q.x + dx - k / 2, q.y + dy - k / 2, k, k); } };
-  return b;
-}
 // Di ponsel logonya mengisi ruang antara menu dan judul (48px = cadangan --penuh). Tanpa ruang yang cukup, logonya tidak digambar.
 const bidangTutup = () => bidang($('.tutup canvas'), (w) => (w < 900 ? 15 : 24), (w, h) => {
   if (w >= 900) return [w * 0.255, h * 0.47, Math.min(w * 0.19, h * 0.34)];
@@ -91,7 +62,7 @@ function kataBerganti() {
     gsap.timeline({ defaults: { duration: 0.7, ease: 'power4.inOut' } }).to(g, { width: b[i].offsetWidth, backgroundColor: warna[i] }, 0)
       .fromTo(lama, { yPercent: 0, rotation: 0 }, { yPercent: -115, rotation: -5 }, 0).fromTo(b[i], { yPercent: 115, rotation: 5 }, { yPercent: 0, rotation: 0 }, 0.03);
   };
-  gsap.delayedCall(akar.classList.contains('buka') ? 3.4 : 2.4, ganti);
+  gsap.delayedCall(globalThis.__pembuka ? 3.4 : 2.4, ganti);
 }
 
 function papan() {
@@ -249,7 +220,7 @@ function fitur() {
 
 function tutup() {
   const sec = $('.tutup'), b = bidangTutup(), baris = $$('.ajak .baris > span'), lain = [$('.ajak p'), $('.ajak .btn'), $('footer', sec)]; let y = -1, tampak = false, jejak = false, kilau = 0;
-  b.ukur(); ScrollTrigger.addEventListener('refreshInit', b.ukur);
+  b.ukur(); ScrollTrigger.addEventListener('refreshInit', () => b.ukur());
   const teks = gsap.timeline({ paused: true }).from(baris, { yPercent: 118, duration: 1, stagger: 0.16, ease: 'power3.out' }).from(lain, { opacity: 0, y: 26, duration: 0.7, stagger: 0.12, ease: 'power2.out' }, 0.6);
   const lukis = () => {
     const F = y < 0 ? campur(0.42, 0.98, y + 1) : campur(0.98, 1.6, jepit(y / 0.42)), l = jepit((y - 0.22) / 0.6);
@@ -264,37 +235,24 @@ function tutup() {
   if (!sentuh) sec.addEventListener('pointermove', (e) => { if (y < 0.4) return; const k = b.c.canvas.getBoundingClientRect(), mx = e.clientX - k.left, my = e.clientY - k.top, r = b.s * 3.1; for (const q of b.sel) { const d = Math.hypot(q.x - mx, q.y - my); if (d < r) q.e = Math.max(q.e, 1 - d / r); } jejak = true; }, { passive: true });
 }
 
-/* ---------- 0. Pembuka: kotak menyusun logo, lalu biru pecah menjadi kertas. 1,5 detik. ---------- */
-
-function pembuka(datang) {
-  const cv = document.createElement('canvas'); cv.className = 'pembuka'; cv.setAttribute('aria-hidden', 'true'); document.body.append(cv);
-  const b = bidang(cv, (w) => (w < 900 ? 16 : 24), (w, h) => [w / 2, h / 2, Math.min(w * 0.33, h * 0.27)]), s = { a: 0, r: 0 }; b.ukur();
-  const lukis = () => {
-    b.c.clearRect(0, 0, b.W, b.H); if (s.r === 0) b.penuh(); else b.biru((q) => 1 - halus(jepit((s.r * 1.62 - q.d * 1.0 - q.n * 0.3) / 0.32)));
-    b.putih((q) => { const m = lepas(jepit((s.a * 1.5 - q.u) / 0.5)), k = s.r ** 1.6, a = q.n * 44; return [m * (1 - jepit(s.r * 1.5 - q.n * 0.5)), (1 - m) * Math.cos(a) * 420 + (q.x - b.ox) * k * 2.6, (1 - m) * Math.sin(a) * 420 + (q.y - b.oy) * k * 2.6]; });
-  };
-  akar.classList.remove('mulai'); s.a = s.r = 0.5; lukis(); datang.v = 1;
-  const tl = gsap.timeline({ paused: true, onUpdate: lukis, onComplete: () => { cv.remove(); gsap.ticker.lagSmoothing(0); } });
-  tl.to(s, { a: 1, duration: 0.66, ease: 'none' }).to(s, { r: 1, duration: 0.54, ease: 'none' }, 0.72).from('.hero .baris > span', { yPercent: 115, duration: 0.48, stagger: 0.07, ease: 'expo.out', clearProps: 'transform' }, 0.74).from('.hero > p, .hero > .btn', { opacity: 0, duration: 0.34, stagger: 0.06 }, 0.88).to(datang, { v: 0, duration: 0.54, ease: 'expo.out' }, 0.74).call(() => akar.classList.remove('buka'), null, 1.28);
-  // Satu bingkai tengah jalan digambar di balik tirai supaya kartu grafis siap; animasi mulai sesudah 3 bingkai tenang, paling lama 0,6 detik.
-  const awal = performance.now(); let lalu = awal, tenang = 0; gsap.ticker.lagSmoothing(100, 17); tl.timeScale(1.2); // persiapan + animasi sekitar 1,5 detik
-  requestAnimationFrame(function tunggu(t) { tenang = t - lalu < 34 ? tenang + 1 : 0; lalu = t; if (tenang < 3 && t - awal < 600) return requestAnimationFrame(tunggu); s.a = s.r = 0; lukis(); akar.classList.add('mulai'); tl.play();
-    try { sessionStorage.setItem('corely-pembuka', '1'); } catch { console.info('Penyimpanan diblokir: pembuka akan tampil lagi.'); }
-  });
-  for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(e, () => tl.timeScale(3.5), { once: true, passive: true });
-}
-
 /* ---------- Jalankan ---------- */
 
-// Pembuka sekaligus menutupi waktu muat: gambar ditunggu juga, paling lama 1,5 detik.
-const buka = akar.classList.contains('buka'), termuat = new Promise((r) => { if (!buka || document.readyState === 'complete') r(); else addEventListener('load', r, { once: true }); });
-return Promise.race([Promise.all([document.fonts.ready, termuat]), new Promise((r) => setTimeout(r, buka ? 1500 : 900))]).then(() => {
+// Pembuka (pembuka.ts) sudah berjalan sejak <head> dan menutupi waktu muat: gambar ditunggu juga, paling lama 1,5 detik.
+const layar = globalThis.__pembuka, termuat = new Promise((r) => { if (!layar || document.readyState === 'complete') r(); else addEventListener('load', r, { once: true }); });
+return Promise.race([Promise.all([document.fonts.ready, termuat]), new Promise((r) => setTimeout(r, layar ? 1500 : 900))]).then(() => {
   kataBerganti(); const datang = papan(); tertutup('.papan', '.beban'); beban(); tertutup('.beban', '.tumpuk'); tumpuk(); hari(); tertutup('.hari', '.fitur'); fitur(); tutup();
-  // jaringan sangat lambat: tirainya sudah hilang sendiri dan halamannya sudah dibaca, jadi jangan ditutup lagi
-  const telat = !document.hidden && getComputedStyle(document.body, '::before').visibility === 'hidden';
+  // jaringan sangat lambat: pembukanya sudah hilang sendiri dan halamannya sudah dibaca, jadi jangan ditutup lagi
+  const lanjut = layar && !layar.usai && layar.cv.isConnected && (document.hidden || getComputedStyle(layar.cv).visibility !== 'hidden');
   ScrollTrigger.refresh(); akar.classList.add('siap');
-  if (buka && !telat) { if (document.hidden) document.addEventListener('visibilitychange', () => pembuka(datang), { once: true }); else pembuka(datang); }
-  else { akar.classList.remove('buka'); gsap.from('.papan .lengket', { opacity: 0, duration: 0.6, ease: 'power1.out', clearProps: 'opacity', lazy: false }); gsap.fromTo(datang, { v: 1 }, { v: 0, duration: 1, ease: 'expo.out' }); }
+  if (lanjut) {
+    // dibuka sesudah 3 bingkai tenang, paling lama 0,3 detik. Di tab yang belum dilihat, bingkainya berhenti, jadi pembukanya ikut menunggu.
+    const awal = performance.now(); let lalu = awal, tenang = 0; datang.v = 1;
+    requestAnimationFrame(function tunggu(t) {
+      tenang = t - lalu < 34 ? tenang + 1 : 0; lalu = t; if (tenang < 3 && t - awal < 300) return requestAnimationFrame(tunggu);
+      try { sessionStorage.setItem('corely-pembuka', '1'); } catch { console.info('Penyimpanan diblokir: pembuka akan tampil lagi.'); }
+      layar.buka(() => gsap.to(datang, { v: 0, duration: 1, ease: 'expo.out' })); setTimeout(layar.beres, 4000);
+    });
+  } else { layar?.beres(true); gsap.from('.papan .lengket', { opacity: 0, duration: 0.6, ease: 'power1.out', clearProps: 'opacity', lazy: false }); gsap.fromTo(datang, { v: 1 }, { v: 0, duration: 1, ease: 'expo.out' }); }
   // tinggi jawaban berubah saat dibuka, jadi posisi adegan penutup dihitung ulang
   for (const d of $$('details')) d.addEventListener('toggle', () => gsap.delayedCall(0.5, () => ScrollTrigger.refresh()));
 });

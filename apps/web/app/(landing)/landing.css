@@ -27,12 +27,13 @@ h2 { font-size: clamp(2.25rem, 5vw, 4.25rem); } h3 { font-weight: 500; letter-sp
 .btn:hover { background: var(--blue-deep); } .btn:active { transform: scale(0.96); } .terang { background: var(--white); color: var(--blue-deep); } .terang:hover { background: var(--blue-pale); } .terang:focus-visible { outline-color: var(--white); }
 .lengket { position: relative; } .gerak .lengket { position: sticky; top: 0; height: var(--penuh); padding-bottom: var(--sisa); overflow: clip; }
 
-/* Pembuka: tirai biru dipasang sebelum halaman tergambar, dan hilang sendiri kalau skrip gagal. */
-.buka body::before, .pembuka { content: ""; position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; } .buka body::before { z-index: 50; background: var(--blue); opacity: 0.999; animation: buang 1ms 4s forwards; } .siap body::before { animation: none; } .pembuka { z-index: 49; } .mulai .pembuka { z-index: 51; }
-@keyframes buang { to { visibility: hidden; } } .mulai body::before, .mulai body::after { display: none; }
-/* Jaringan lambat: logo samar berdenyut di tempat logo pembuka nanti tersusun, dan habis bersama tirainya (0,6 + 4 x 0,85 = 4 detik). */
-.buka body::after { content: ""; position: fixed; z-index: 50; inset: 0; pointer-events: none; opacity: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -161 172 172' fill='white'%3E%3Cpath d='M23.07 -131.17A76.5 76.5 0 0 1 121.41 -135.81L103.49 -117.9A51.5 51.5 0 0 0 40.77 -113.48ZM18.83 -23.07A76.5 76.5 0 0 1 18.83 -126.93L36.52 -109.23A51.5 51.5 0 0 0 36.52 -40.77ZM129.09 -20.91A76.5 76.5 0 0 1 23.07 -18.83L40.77 -36.52A51.5 51.5 0 0 0 111.42 -38.58ZM50.84 -94.84L72 -73.68L151.16 -152.84L168.84 -135.16L72 -38.32L33.16 -77.16Z'/%3E%3C/svg%3E") center / min(66.8vw, 54.6vh) no-repeat; animation: denyut 850ms 600ms ease-in-out 4 alternate; }
-@keyframes denyut { from { opacity: 0; } to { opacity: 0.3; } }
+/* Pembuka (components/landing/pembuka.ts): kanvas di luar <body>, dipasang sebelum halaman tergambar, dan hilang sendiri kalau skrip gagal.
+   Birunya timbul dari warna kertas selagi isi halaman masih disembunyikan. Opacity 0.999 supaya halaman di baliknya ikut disiapkan. */
+.pembuka { position: fixed; z-index: 50; inset: 0; width: 100%; height: 100%; pointer-events: none; background: var(--blue); opacity: 0.999; animation: timbul 260ms ease-out, buang 1ms 5s forwards; } .siap .pembuka { animation: timbul 260ms ease-out; }
+@keyframes timbul { from { opacity: 0; } } @keyframes buang { to { visibility: hidden; } } .buka:not(.siap) body { animation: tahan 300ms step-end; } @keyframes tahan { from { opacity: 0; } }
+/* Judul naik saat birunya pecah. Animasi CSS, jadi tidak ikut tersendat. */
+.buka:not(.mulai) .baris > span { animation: naik 5s step-end; } .buka.mulai .baris > span { animation: naik 720ms 60ms var(--keluar) backwards; } .buka.mulai .baris + .baris > span { animation-delay: 140ms; }
+.buka:not(.mulai) .hero > :is(p, .btn) { animation: umpet 5s step-end; } .buka.mulai .hero > :is(p, .btn) { animation: muncul 480ms 260ms ease-out backwards; } @keyframes naik { from { transform: translateY(115%); } } @keyframes umpet { from { visibility: hidden; } }
 /* Tanpa pembuka (muat ulang, kembali dari halaman lain): isinya muncul pelan, papannya menyusul dari scenes.ts. */
 .masuk body { animation: muncul 520ms ease-out; } @keyframes muncul { from { opacity: 0; } }
 

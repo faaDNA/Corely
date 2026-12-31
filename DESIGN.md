@@ -138,7 +138,7 @@ Lembar dan blok 20px, isian dan kotak dalam blok 12px, tombol dan pilihan bulat 
 ## Motion
 
 - Aplikasi: perubahan warna 120ms dan pesan yang naik 220ms. Tidak ada animasi masuk halaman.
-- Halaman depan: GSAP dan Lenis. Bobot scroll 1.2 di desktop, scroll asli di ponsel. Layar pembuka sekali per tab, sekitar 1,5 detik, sekaligus menutupi waktu muat. Muat ulang selalu mulai dari atas dan isinya muncul pelan.
+- Halaman depan: GSAP dan Lenis. Bobot scroll 1.2 di desktop, scroll asli di ponsel. Layar pembuka sekali per tab, sekitar 1,5 detik, sekaligus menutupi waktu muat. Digambar di Web Worker (`components/landing/pembuka.ts`) supaya tetap mulus saat halamannya berat. Muat ulang selalu mulai dari atas dan isinya muncul pelan.
 - Masuk, daftar, dan 404: gambar piksel di kanvas yang bergerak pelan.
 - Semua berhenti bila perangkat meminta gerak dikurangi, dan isi tetap terbaca tanpa JavaScript.
 
