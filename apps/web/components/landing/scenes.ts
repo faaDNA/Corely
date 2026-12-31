@@ -274,20 +274,27 @@ function pembuka(datang) {
     b.putih((q) => { const m = lepas(jepit((s.a * 1.5 - q.u) / 0.5)), k = s.r ** 1.6, a = q.n * 44; return [m * (1 - jepit(s.r * 1.5 - q.n * 0.5)), (1 - m) * Math.cos(a) * 420 + (q.x - b.ox) * k * 2.6, (1 - m) * Math.sin(a) * 420 + (q.y - b.oy) * k * 2.6]; });
   };
   akar.classList.remove('mulai'); s.a = s.r = 0.5; lukis(); datang.v = 1;
-  const tl = gsap.timeline({ paused: true, onUpdate: lukis, onComplete: () => { cv.remove(); gsap.ticker.lagSmoothing(0); try { localStorage.setItem('corely-pembuka', '1'); } catch { console.info('Penyimpanan diblokir: pembuka akan tampil lagi.'); } } });
+  const tl = gsap.timeline({ paused: true, onUpdate: lukis, onComplete: () => { cv.remove(); gsap.ticker.lagSmoothing(0); } });
   tl.to(s, { a: 1, duration: 0.66, ease: 'none' }).to(s, { r: 1, duration: 0.54, ease: 'none' }, 0.72).from('.hero .baris > span', { yPercent: 115, duration: 0.48, stagger: 0.07, ease: 'expo.out', clearProps: 'transform' }, 0.74).from('.hero > p, .hero > .btn', { opacity: 0, duration: 0.34, stagger: 0.06 }, 0.88).to(datang, { v: 0, duration: 0.54, ease: 'expo.out' }, 0.74).call(() => akar.classList.remove('buka'), null, 1.28);
   // Satu bingkai tengah jalan digambar di balik tirai supaya kartu grafis siap; animasi mulai sesudah 3 bingkai tenang, paling lama 0,6 detik.
   const awal = performance.now(); let lalu = awal, tenang = 0; gsap.ticker.lagSmoothing(100, 17); tl.timeScale(1.2); // persiapan + animasi sekitar 1,5 detik
-  requestAnimationFrame(function tunggu(t) { tenang = t - lalu < 34 ? tenang + 1 : 0; lalu = t; if (tenang < 3 && t - awal < 600) return requestAnimationFrame(tunggu); s.a = s.r = 0; lukis(); akar.classList.add('mulai'); tl.play(); });
+  requestAnimationFrame(function tunggu(t) { tenang = t - lalu < 34 ? tenang + 1 : 0; lalu = t; if (tenang < 3 && t - awal < 600) return requestAnimationFrame(tunggu); s.a = s.r = 0; lukis(); akar.classList.add('mulai'); tl.play();
+    try { sessionStorage.setItem('corely-pembuka', '1'); } catch { console.info('Penyimpanan diblokir: pembuka akan tampil lagi.'); }
+  });
   for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(e, () => tl.timeScale(3.5), { once: true, passive: true });
 }
 
 /* ---------- Jalankan ---------- */
 
-Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 900))]).then(() => {
+// Pembuka sekaligus menutupi waktu muat: gambar ditunggu juga, paling lama 1,5 detik.
+const buka = akar.classList.contains('buka'), termuat = new Promise((r) => { if (!buka || document.readyState === 'complete') r(); else addEventListener('load', r, { once: true }); });
+return Promise.race([Promise.all([document.fonts.ready, termuat]), new Promise((r) => setTimeout(r, buka ? 1500 : 900))]).then(() => {
   kataBerganti(); const datang = papan(); tertutup('.papan', '.beban'); beban(); tertutup('.beban', '.tumpuk'); tumpuk(); hari(); tertutup('.hari', '.fitur'); fitur(); tutup();
+  // jaringan sangat lambat: tirainya sudah hilang sendiri dan halamannya sudah dibaca, jadi jangan ditutup lagi
+  const telat = !document.hidden && getComputedStyle(document.body, '::before').visibility === 'hidden';
   ScrollTrigger.refresh(); akar.classList.add('siap');
-  if (akar.classList.contains('buka')) { if (document.hidden) akar.classList.remove('buka'); else pembuka(datang); }
+  if (buka && !telat) { if (document.hidden) document.addEventListener('visibilitychange', () => pembuka(datang), { once: true }); else pembuka(datang); }
+  else { akar.classList.remove('buka'); gsap.from('.papan .lengket', { opacity: 0, duration: 0.6, ease: 'power1.out', clearProps: 'opacity', lazy: false }); gsap.fromTo(datang, { v: 1 }, { v: 0, duration: 1, ease: 'expo.out' }); }
   // tinggi jawaban berubah saat dibuka, jadi posisi adegan penutup dihitung ulang
   for (const d of $$('details')) d.addEventListener('toggle', () => gsap.delayedCall(0.5, () => ScrollTrigger.refresh()));
 });

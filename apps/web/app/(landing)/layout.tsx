@@ -11,9 +11,15 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: '#edf1f7' };
 
-// Dijalankan sebelum halaman tergambar: `gerak` hanya kalau perangkat tidak meminta gerakan dikurangi,
-// `buka` (layar pembuka) hanya di kunjungan pertama.
-const BEFORE_PAINT = `(() => { const r = document.documentElement; if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; r.classList.add('gerak'); try { if (!location.hash && !localStorage.getItem('corely-pembuka')) r.classList.add('buka'); } catch { r.classList.remove('buka'); } })();`;
+// Dijalankan sebelum halaman tergambar. Halaman selalu mulai dari atas; saat dimuat ulang, #bagian di alamat ikut dibuang.
+// `gerak` hanya kalau perangkat tidak meminta gerakan dikurangi. `buka` (layar pembuka) sekali per tab, selain itu `masuk` (muncul pelan).
+const BEFORE_PAINT = `(() => {
+  history.scrollRestoration = 'manual';
+  if (location.hash && performance.getEntriesByType('navigation')[0]?.type === 'reload') history.replaceState(history.state, '', location.pathname + location.search);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  let buka = false; try { buka = !location.hash && !sessionStorage.getItem('corely-pembuka'); } catch {}
+  document.documentElement.classList.add('gerak', buka ? 'buka' : 'masuk');
+})();`;
 
 /** Layout akar landing, terpisah dari aplikasi: CSS dan mesin scroll-nya tidak boleh terbawa ke dashboard. */
 export default function LandingLayout({ children }: { children: ReactNode }) {
