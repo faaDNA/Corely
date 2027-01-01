@@ -110,7 +110,9 @@ Satu keluarga huruf, Onest, dimuat dari `apps/web/app/fonts`. Judul halaman 2rem
 - Menu samping 232px, isi maksimal 1200px, tepi 40px.
 - Halaman dengan panel samping memakai `.split`: isi lentur dan panel 304px.
 - Di bawah 64rem menu samping menjadi bilah atas, panel turun ke bawah isi.
-- Daftar harus tetap enak dengan puluhan isi: proyek kedua terbesar dan seterusnya menjadi ringkas, kebiasaan lebih dari 4 memakai susunan rapat.
+- Daftar harus tetap enak dengan puluhan isi: kebiasaan lebih dari 4 memakai susunan rapat, dan kartu proyek semuanya sama besar.
+- Bookmark: satu kategori satu kolom, dibagi supaya kolomnya sama tinggi. Yang isinya paling banyak boleh melebar. Saat disaring satu kategori, raknya memakai lebar penuh (`lib/shelves.ts`).
+- Ponsel: saringan ada di baris atas sebagai dropdown, bukan blok panjang yang harus digulir.
 - Tidak ada geser ke samping di 390px.
 
 ## Elevation & Depth
@@ -123,21 +125,27 @@ Lembar dan blok 20px, isian dan kotak dalam blok 12px, tombol dan pilihan bulat 
 
 ## Components
 
+- **Kotak tambah** (`components/quick-add.tsx`): selebar tempatnya, berubah jadi isian saat diklik. Tugas, proyek, bookmark, dan kebiasaan hanya butuh satu isian. Sisanya diatur belakangan. Tidak ada formulir di jendela.
+- **Rincian** (`components/detail-panel.tsx`): panel di kanan, di ponsel lembar dari bawah. Tersimpan sendiri setengah detik setelah berhenti mengetik. Hanya satu yang terbuka.
+- **Jendela kecil** (`components/popover.tsx`): pilihan, kategori, dan tanggal. Menempel ke tombolnya, di ponsel naik dari bawah. Menutup saat klik di luar.
+- **Pemilih tanggal** (`components/date-picker.tsx`): tenggat atau jadwal, jam, pilihan cepat, dan kalender. Tetap terbuka selama memilih, baru tersimpan saat ditutup.
+- **Tag** (`components/tag-field.tsx`): kepingan dengan tombol hapus. Sarannya dari tag yang pernah dipakai akun itu sendiri.
 - **Tombol** (`.btn`): satu tombol biru per halaman, sisanya bergaris. Tinggi 36px di desktop, minimal 40px di layar sentuh.
 - **Pilihan** (`.pilih`): untuk 2 sampai 5 pilihan yang saling menggantikan. Yang aktif hitam di tema terang, putih di tema gelap.
-- **Dropdown** (`components/select.tsx`): menu sendiri dengan penanda warna, bukan `<select>` bawaan.
-- **Dialog** (`components/dialog.tsx`): formulir pendek. Kesalahan tampil di bawah isian yang salah, kegagalan server tampil di dalam dialog, dan isian tidak hilang.
+- **Dropdown** (`components/select.tsx`): menu sendiri dengan penanda warna dan jumlah isinya, bukan `<select>` bawaan.
+- **Dialog** (`components/dialog.tsx`): hanya untuk keputusan, seperti hapus yang tidak bisa dibatalkan atau tulisan yang belum disimpan.
 - **Pesan** (`components/toast.tsx`): kanan bawah. Hapus selalu menawarkan "Urungkan" bila bisa dikembalikan. Gagal menawarkan "Coba lagi".
-- **Baris tugas** (`components/tasks/task-line.tsx`): tanggal di kiri, judul, keterangan, lalu waktu di kanan. Ubah dan hapus muncul saat disentuh kursor, selalu tampak di layar sentuh.
+- **Baris tugas** (`components/tasks/task-line.tsx`): tanggal di kiri, judul, keterangan, lalu prioritas dan waktu di kanan. Keduanya tombol bertulisan yang selalu tampak dan diganti di tempat. Judulnya membuka rincian.
 - **Prioritas**: satu, dua, atau tiga garis dengan warna dan tebal yang sama. Jangan dibedakan dengan transparansi.
-- **Tugas baru** selalu mulai dari "Tanpa tanggal".
-- **Kosong**: jelaskan gunanya dalam satu kalimat dan beri satu tombol.
+- **Tugas baru** selalu mulai dari prioritas sedang dan "Tanpa tanggal". Di proyek yang punya tenggat, tanggalnya ikut tenggat proyek. Dari kalender, terjadwal di tanggal yang dibuka.
+- **Catatan** ditulis langsung di lembarnya: judul, tag, lalu isi, disimpan sekali. Kategori tidak ada, cukup tag.
+- **Kosong**: jelaskan gunanya dalam satu kalimat. Kotak tambahnya sudah ada di atasnya, jadi tidak perlu tombol kedua.
 - **Memuat**: kerangka yang bentuknya sama dengan halaman (`components/skeletons.tsx`), bukan lingkaran berputar.
 - **Logo** (`components/logo.tsx`): SVG yang warnanya mengikuti tema. Tinggi 24px di menu.
 
 ## Motion
 
-- Aplikasi: perubahan warna 120ms dan pesan yang naik 220ms. Tidak ada animasi masuk halaman.
+- Aplikasi: perubahan warna 120ms, pesan yang naik 220ms, rincian yang masuk 200ms, dan kilatan sekali pada baris yang baru. Tugas yang dicentang diam 1,6 detik sebelum pindah. Tidak ada animasi masuk halaman.
 - Halaman depan: GSAP dan Lenis. Bobot scroll 1.2 di desktop, scroll asli di ponsel. Layar pembuka sekali per tab, sekitar 1,5 detik, sekaligus menutupi waktu muat. Digambar di Web Worker (`components/landing/pembuka.ts`) supaya tetap mulus saat halamannya berat. Muat ulang selalu mulai dari atas dan isinya muncul pelan.
 - Masuk, daftar, dan 404: gambar piksel di kanvas yang bergerak pelan.
 - Semua berhenti bila perangkat meminta gerak dikurangi, dan isi tetap terbaca tanpa JavaScript.
