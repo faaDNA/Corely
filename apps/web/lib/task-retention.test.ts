@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type { Task } from '@repo/types';
-import { purgeExpired, retentionFloor, workingTasks } from './task-retention.ts';
+import { countedTasks, purgeExpired, retentionFloor, workingTasks } from './task-retention.ts';
 
 const mockNow = new Date('2026-10-11T05:00:00Z'); // 11 Okt 2026 12:00 WIB
 
@@ -27,6 +27,11 @@ assert.deepEqual(
 assert.deepEqual(
   workingTasks(sampleTasks, mockNow).map((t) => t.id),
   ['1'],
+);
+// Hitungan proyek: yang selesai tetap dihitung walau sudah dihapus, yang belum selesai tidak.
+assert.deepEqual(
+  countedTasks(sampleTasks, mockNow).map((t) => t.id),
+  ['1', '2', '5'],
 );
 
 console.log('OK: task-retention tests passed');

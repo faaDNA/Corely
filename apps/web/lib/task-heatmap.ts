@@ -27,15 +27,6 @@ export function heatLevel(count: number, max: number): number {
   return count <= 0 ? 0 : Math.ceil((count / max) * 4);
 }
 
-/** Keterangan legenda per tingkat, mis. max 14 → "1–3 tugas", …, "11–14 tugas". Kosong = tingkat tak terpakai (max < 4). */
-export function levelLabel(level: number, max: number): string {
-  if (level === 0) return '0 tugas';
-  const lo = Math.floor(((level - 1) * max) / 4) + 1;
-  const hi = Math.floor((level * max) / 4);
-  if (lo > hi) return '';
-  return lo === hi ? `${hi} tugas` : `${lo}–${hi} tugas`;
-}
-
 /** Tahun yang bisa dipilih: tahun ini + semua tahun yang punya tugas selesai, terbaru dulu. */
 export function heatmapYears(completedDates: string[], today: string): number[] {
   return [...new Set([today, ...completedDates].map((d) => Number(d.slice(0, 4))))].sort((a, b) => b - a);

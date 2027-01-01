@@ -9,7 +9,8 @@ export async function GET(req: NextRequest) {
   const next = searchParams.get('next') ?? '/dashboard';
 
   let res = NextResponse.next({ request: { headers: req.headers } });
-  let failed = false;
+  // Ditolak di layar Google atau tautan email kedaluwarsa: Supabase kembali ke sini tanpa kode.
+  let failed = !code;
 
   if (code) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -28,8 +29,8 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  // Kode kedaluwarsa/dipakai ulang → jangan antar ke form reset tanpa sesi (error baru muncul saat kirim).
-  const target = failed ? (next === '/reset-password' ? '/forgot-password?expired=1' : '/login') : next.startsWith('/') ? next : '/dashboard';
+  // Jangan antar ke form password baru tanpa sesi: gagalnya baru ketahuan setelah diisi.
+  const target = failed ? (next === '/reset-password' ? '/forgot-password?expired=1' : '/login?gagal=google') : next.startsWith('/') ? next : '/dashboard';
   const dest = `${origin}${target}`;
   const redirectRes = NextResponse.redirect(dest);
   res.cookies.getAll().forEach((c) => redirectRes.cookies.set(c));

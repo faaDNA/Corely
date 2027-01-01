@@ -1,16 +1,43 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { useFormStatus } from 'react-dom';
-import { Loader2 } from 'lucide-react';
-import { Button, type ButtonProps } from '@repo/ui';
 
-/** Tombol submit dengan spinner + disable selama form action berjalan. */
-export function SubmitButton({ children, disabled, ...props }: ButtonProps) {
+/** Tombol kirim. Selama bekerja: tiga petak menyala bergantian dan tidak bisa ditekan dua kali. */
+export function SubmitButton({
+  children,
+  busyLabel,
+  busy,
+  className = 'primary polos',
+}: {
+  children: ReactNode;
+  busyLabel: string;
+  /** Untuk form react-hook-form (isSubmitting). Form dengan `action` terbaca sendiri. */
+  busy?: boolean;
+  className?: string;
+}) {
   const { pending } = useFormStatus();
+  const working = pending || busy;
   return (
-    <Button disabled={pending || disabled} {...props}>
-      {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
-      {children}
-    </Button>
+    <button type="submit" className={`btn ${className}${working ? ' sibuk' : ''}`} disabled={working} aria-busy={working || undefined}>
+      {working ? (
+        <>
+          <BusyDots />
+          {busyLabel}
+        </>
+      ) : (
+        children
+      )}
+    </button>
+  );
+}
+
+export function BusyDots() {
+  return (
+    <span className="kedip" aria-hidden>
+      <i />
+      <i />
+      <i />
+    </span>
   );
 }

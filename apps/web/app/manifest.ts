@@ -5,10 +5,10 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'Corely',
     short_name: 'Corely',
-    description: 'Satu ruang kerja untuk seluruh produktivitas Anda.',
+    description: 'Tugas, proyek, jadwal, catatan, dan kebiasaan dalam satu tempat.',
     start_url: '/dashboard',
     display: 'standalone',
-    background_color: '#f8fafc',
+    background_color: '#edf1f7',
     icons: [
       { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
       { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },

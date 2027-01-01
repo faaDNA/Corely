@@ -28,6 +28,11 @@ export function purgeExpired(tasks: Task[], now: Date = new Date()): Task[] {
   return tasks.filter((t) => !t.deletedAt || deletedDay(t.deletedAt) >= floor);
 }
 
+/** Yang dihitung di proyek: semua yang masih ada, plus yang sudah selesai lalu dihapus. */
+export function countedTasks(tasks: Task[], now: Date = new Date()): Task[] {
+  return purgeExpired(tasks, now).filter((t) => !t.deletedAt || t.status === 'COMPLETED');
+}
+
 /** Task yang masih "hidup" di tampilan kerja — bukan sampah, belum ter-purge. */
 export function workingTasks(tasks: Task[], now: Date = new Date()): Task[] {
   return purgeExpired(tasks, now).filter((t) => !t.deletedAt);

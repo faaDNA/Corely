@@ -1,5 +1,5 @@
-import { logout } from '@/app/(auth)/actions';
-import { removePushSubscription } from '@/app/(dashboard)/push-actions';
+import { logout } from '@/app/(app)/(auth)/actions';
+import { removePushSubscription } from '@/app/(app)/(dashboard)/push-actions';
 
 /**
  * Logout dari browser: lepas langganan push perangkat ini dulu (selagi sesi masih

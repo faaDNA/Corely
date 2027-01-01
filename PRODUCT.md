@@ -34,17 +34,17 @@ Setiap modul lain ikut menghitung ulang secara otomatis dari satu sumber data: s
 - **Kalender:** agregasi otomatis dari tenggat + jadwal + batas proyek; tidak ada entri manual.
 - **Hapus:** soft delete dengan retensi 5 bulan; tugas `TODO` yang dihapus keluar dari statistik, tugas `COMPLETED` tetap dihitung sampai purge.
 - **Bahasa:** antarmuka sepenuhnya Bahasa Indonesia.
-- **Tumpukan:** Next.js App Router, TypeScript, Tailwind, Supabase.
+- **Tumpukan:** Next.js App Router, TypeScript, CSS biasa, Supabase.
 
 ## Brand Commitments
 
 - **Nama:** Corely.
-- **Warna wajib:** keluarga biru sebagai warna identitas (`brand.500 #3b82f6`, `brand.600 #2563eb`). Gradien ungu dilarang di seluruh produk dan tidak boleh kembali.
+- **Warna wajib:** biru `#2563eb` sebagai warna identitas dan aksi; amber, biru, ungu, hijau, dan merah punya arti tetap (lihat `DESIGN.md`). Gradien ungu dilarang di seluruh produk dan tidak boleh kembali.
 - **Gaya bahasa:** Bahasa Indonesia yang jelas dan langsung, memakai istilah yang dipahami pengguna awam (tanpa jargon teknis), tanpa basa-basi berlebihan.
 
 ## Evidence on Hand
 
-- Aplikasi nyata yang sudah berjalan penuh (15 route) — tangkapan layar interface asli bisa diambil dari aplikasi itu sendiri.
+- Aplikasi nyata yang sudah berjalan penuh — tangkapan layar interface asli bisa diambil dari aplikasi itu sendiri.
 - Tidak ada testimoni, jumlah pengguna, atau metrik publik. Tidak ada satu pun klaim komersial yang boleh dikarang.
 
 ## Product Principles
