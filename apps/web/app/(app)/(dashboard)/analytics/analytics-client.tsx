@@ -4,7 +4,6 @@ import { useMemo, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import type { Habit, Project, Task } from '@repo/types';
 import { PageHead } from '@/components/page-head';
-import { NewTaskButton } from '@/components/tasks/new-task-button';
 import { fromISO } from '@/lib/calendar-range';
 import { mondayOf } from '@/lib/date-label';
 import { deriveProjectStatus, projectProgress } from '@/lib/project-status';
@@ -43,8 +42,8 @@ export function AnalyticsClient({
   const thisWeek = tasks.filter((t) => t.completedAt && t.completedAt >= mondayOf(today)).length;
 
   const running = projects
-    .filter((p) => deriveProjectStatus(p, workingTasks) === 'IN_PROGRESS')
-    .map((p) => ({ id: p.id, name: p.name, progress: projectProgress(p, workingTasks) }))
+    .filter((p) => deriveProjectStatus(p, tasks) === 'IN_PROGRESS')
+    .map((p) => ({ id: p.id, name: p.name, progress: projectProgress(p, tasks) }))
     .sort((a, b) => b.progress - a.progress);
   const average = running.length ? Math.round(running.reduce((sum, p) => sum + p.progress, 0) / running.length) : 0;
   const longest = Math.max(1, ...habits.map((h) => h.longestStreak));
@@ -64,7 +63,9 @@ export function AnalyticsClient({
                 <b>Grafiknya belum ada isinya</b>
                 Muncul setelah kamu membuat tugas pertama.
                 <div className="saran">
-                  <NewTaskButton projects={projects} />
+                  <Link className="btn primary polos" href="/tasks">
+                    Tulis tugas pertama
+                  </Link>
                 </div>
               </div>
             </div>

@@ -1,11 +1,12 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Project, Task } from '@repo/types';
 import { PageHead } from '@/components/page-head';
 import { KIND_LABELS, type AgendaKind } from '@/components/tasks/kinds';
-import { NewTaskButton } from '@/components/tasks/new-task-button';
+import { useTaskBoard } from '@/components/tasks/use-task-board';
 import { fromISO, monthCellsFor, shiftMonth, toISO } from '@/lib/calendar-range';
 import { addDays, longDate, mondayOf, monthYear, shortDate, weekdayFull } from '@/lib/date-label';
 import { groupBy } from '@/lib/task-sort';
@@ -32,8 +33,9 @@ function deriveAgenda(tasks: Task[], projects: Project[]): Agenda[] {
 }
 
 // today dari server (WIB): new Date() saat render beda antara server UTC dan browser pukul 00.00 sampai 07.00 WIB.
-export function CalendarClient({ tasks, projects, today, initialDate }: { tasks: Task[]; projects: Project[]; today: string; initialDate: string }) {
-  const byDate = useMemo(() => new Map(groupBy(deriveAgenda(tasks, projects), (a) => a.date)), [tasks, projects]);
+export function CalendarClient({ tasks: initialTasks, projects, today, initialDate }: { tasks: Task[]; projects: Project[]; today: string; initialDate: string }) {
+  const board = useTaskBoard(initialTasks, projects, today);
+  const byDate = new Map(groupBy(deriveAgenda(board.tasks, projects), (a) => a.date));
   const [view, setView] = useState<View>('month');
   /** Satu tanggal di dalam bulan atau minggu yang tampil. */
   const [cursor, setCursor] = useState(initialDate);
@@ -60,7 +62,7 @@ export function CalendarClient({ tasks, projects, today, initialDate }: { tasks:
 
   return (
     <>
-      <PageHead title="Kalender" sub="Terisi sendiri dari tanggal tugas dan proyek" tools={<NewTaskButton projects={projects} />} />
+      <PageHead title="Kalender" sub="Terisi sendiri dari tanggal tugas dan proyek" />
       <main className={view === 'day' ? 'wrap page hari' : 'wrap page'}>
         <div className="split">
           <section className="lembar" aria-label="Kalender">
@@ -134,8 +136,8 @@ export function CalendarClient({ tasks, projects, today, initialDate }: { tasks:
             </div>
           </section>
 
-          <section className="blok biru agenda" aria-live="polite" ref={list}>
-            <h2 className="besar">
+          <section className="blok biru agenda" ref={list}>
+            <h2 className="besar" aria-live="polite">
               <b>{Number(selected.slice(8))}</b>
               <span>
                 {weekdayFull(selected)}
@@ -143,11 +145,18 @@ export function CalendarClient({ tasks, projects, today, initialDate }: { tasks:
                 {monthYear(selected)}
               </span>
             </h2>
+            {selected >= today && <div className="agenda-baru">{board.adder({ due: selected })}</div>}
             {agenda.length ? (
               <ul>
                 {agenda.map((a) => (
-                  <li key={a.id}>
-                    <span>{a.title}</span>
+                  <li key={a.id} className={a.id === board.flash ? 'baru' : undefined}>
+                    {a.kind === 'project' ? (
+                      <Link href={`/projects/${a.id}`}>{a.title}</Link>
+                    ) : (
+                      <button type="button" className="title" data-buka={a.id} onClick={() => board.open(a.id)}>
+                        <span className="judul">{a.title}</span>
+                      </button>
+                    )}
                     <span className="kind">
                       <i className={`sq ${a.kind}`} />
                       {KIND_LABELS[a.kind]}
@@ -163,6 +172,7 @@ export function CalendarClient({ tasks, projects, today, initialDate }: { tasks:
           </section>
         </div>
       </main>
+      {board.panel}
     </>
   );
 }

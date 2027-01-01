@@ -1,11 +1,16 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Check, Pencil, Trash2 } from 'lucide-react';
-import type { Task, TaskPriority } from '@repo/types';
-import { daysUntil, shortDate, weekday, longDate } from '@/lib/date-label';
+import { AlignLeft, CalendarPlus, Check, Trash2 } from 'lucide-react';
+import type { Project, Task, TaskPriority } from '@repo/types';
+import { DateButton } from '@/components/date-picker';
+import { Menu } from '@/components/menu';
+import { PopButton } from '@/components/popover';
+import { dayMonth, daysUntil, longDate, weekday } from '@/lib/date-label';
+import { hashTags } from '@/lib/tags';
 import { KIND_LABELS } from './kinds';
-import { priorityLabel } from './task-schema';
+import type { DateValue } from './task-date';
+import { PRIORITIES, priorityLabel } from './task-schema';
 
 /** Lingkaran centang. Dipakai tugas dan kebiasaan. */
 export function CheckButton({ label, on, onToggle }: { label: string; on: boolean; onToggle: () => void }) {
@@ -29,71 +34,169 @@ export function PriorityBars({ priority }: { priority: TaskPriority }) {
   );
 }
 
-/** Keterangan di ujung kanan baris: terlambat, jenis tanggal dan jamnya, atau tanpa tanggal. */
-export function TaskKind({ task, today }: { task: Task; today: string }) {
-  if (!task.dueDate) return <span className="kind tgl">Tanpa tanggal</span>;
-  const late = -daysUntil(task.dueDate, today);
-  if (late > 0) return <span className="kind late-text">Terlambat {late} hari</span>;
-  const kind = task.dateMode ?? 'deadline';
+export function PriorityButton({ value, name, className = 'cepat prio', onPick }: { value: TaskPriority; name: string; className?: string; onPick: (p: TaskPriority) => void }) {
   return (
-    <span className="kind">
-      <i className={`sq ${kind}`} />
-      {KIND_LABELS[kind]}
-      {task.dueTime && ` ${task.dueTime}`}
-    </span>
+    <PopButton
+      popup="menu"
+      className={className}
+      aria-label={`Prioritas ${priorityLabel(value)}, ganti: ${name}`}
+      title="Ganti prioritas"
+      content={(p) => (
+        <Menu
+          {...p}
+          label="Prioritas"
+          value={value}
+          options={PRIORITIES.map((v) => ({ value: v, label: priorityLabel(v), icon: <PriorityBars priority={v} /> }))}
+          onPick={(v) => onPick(v as TaskPriority)}
+        />
+      )}
+    >
+      <PriorityBars priority={value} />
+      <span>{priorityLabel(value)}</span>
+    </PopButton>
   );
 }
 
-/** Satu baris tugas. Dengan `onEdit`/`onDelete` tombolnya muncul saat baris disentuh. */
+/** Tombol tanggal di baris. Di bawah tanggal besarnya cukup jenis dan jamnya; `showDate` untuk daftar tanpa tanggal besar. */
+export function DateChip({
+  value,
+  name,
+  today,
+  project,
+  forProject,
+  showDate,
+  onSave,
+}: {
+  value: DateValue;
+  name: string;
+  today: string;
+  project?: Pick<Project, 'name' | 'deadline'>;
+  forProject?: boolean;
+  showDate?: boolean;
+  onSave: (v: DateValue) => void;
+}) {
+  const give = forProject ? 'Beri tenggat' : 'Beri tanggal';
+  const late = (v: DateValue, editing: boolean) => (!editing && v.dueDate ? Math.max(0, -daysUntil(v.dueDate, today)) : 0);
+  return (
+    <DateButton
+      value={value}
+      name={name}
+      today={today}
+      project={project}
+      forProject={forProject}
+      onSave={onSave}
+      label={(v) => (v.dueDate ? 'Ganti tanggal' : give)}
+      className={(v, editing) => `cepat${!v.dueDate ? ' kosongan' : late(v, editing) ? ' late-text' : ''}`}
+    >
+      {(v, editing) => {
+        if (!v.dueDate) {
+          return (
+            <>
+              <CalendarPlus className="ic" aria-hidden />
+              <span>{give}</span>
+            </>
+          );
+        }
+        if (late(v, editing)) return `Terlambat ${late(v, editing)} hari`;
+        const kind = forProject ? 'project' : (v.dateMode ?? 'deadline');
+        return (
+          <>
+            <i className={`sq ${kind}`} />
+            {showDate || editing ? dayMonth(v.dueDate) : KIND_LABELS[kind]}
+            {v.dueTime && ` ${v.dueTime}`}
+          </>
+        );
+      }}
+    </DateButton>
+  );
+}
+
+/** Satu baris tugas: judul membuka rincian, prioritas dan tanggal diganti di tempat. */
 export function TaskLine({
   task,
   today,
   project,
+  showProject,
+  showDate,
+  showFinished,
+  brief,
+  state,
   aside,
   onToggle,
-  onEdit,
-  onDelete,
+  onOpen,
+  onPriority,
+  onDate,
 }: {
   task: Task;
   today: string;
-  /** Nama proyek; kosongkan di halaman proyeknya sendiri. */
-  project?: string;
-  /** Pengganti keterangan kanan, mis. tanggal di kartu proyek. */
+  project?: Project;
+  /** Kosongkan di halaman proyeknya sendiri. */
+  showProject?: boolean;
+  showDate?: boolean;
+  /** Yang sudah selesai: tampilkan tanggal selesainya. */
+  showFinished?: boolean;
+  /** Kartu proyek: hanya judul dan tanggalnya. */
+  brief?: boolean;
+  /** Kelas keadaan: `dibuka`, `baru`, `pergi`. */
+  state?: string;
+  /** Tombol di antara judul dan pilihannya: hapus, atau "Hari ini". */
   aside?: ReactNode;
   onToggle: () => void;
-  onEdit?: () => void;
-  onDelete?: () => void;
+  onOpen: () => void;
+  onPriority: (p: TaskPriority) => void;
+  onDate: (v: DateValue) => void;
 }) {
   const done = task.status === 'COMPLETED';
+  const inProject = showProject && project;
+  if (brief) {
+    return (
+      <li className={`row${done ? ' done' : ''}${state ? ` ${state}` : ''}`}>
+        <CheckButton label={task.title} on={done} onToggle={onToggle} />
+        <button type="button" className="title" data-buka={task.id} onClick={onOpen}>
+          <span className="judul dua">{task.title}</span>
+        </button>
+        {!done && task.dueDate && <DateChip value={task} name={task.title} today={today} project={project} showDate onSave={onDate} />}
+      </li>
+    );
+  }
   return (
-    <li className={`row${onEdit ? ' aksi' : ''}${done ? ' done' : ''}`}>
+    <li className={`row langsung${done ? ' done' : ''}${state ? ` ${state}` : ''}`}>
       <CheckButton label={task.title} on={done} onToggle={onToggle} />
-      <span className="title">
-        {task.title}
-        {onEdit && task.description && <small>{task.description}</small>}
-        <small className="info">
-          {task.dueDate && <span className="tgl">{shortDate(task.dueDate)}</span>}
-          <span className="prio">
-            <PriorityBars priority={task.priority} />
-            <span className="sr">Prioritas </span>
-            {priorityLabel(task.priority)}
+      <button type="button" className="title" data-buka={task.id} onClick={onOpen}>
+        <span className="judul">{task.title}</span>
+        {task.description && (
+          <span className="ada-isi" title="Ada deskripsi">
+            <AlignLeft className="ic" aria-hidden />
+            <span className="sr">Ada deskripsi</span>
           </span>
-          {project && <span>{project}</span>}
-          {!!task.tags?.length && <span>{task.tags.map((t) => `#${t}`).join(' ')}</span>}
-        </small>
+        )}
+        {(inProject || !!task.tags?.length) && (
+          <small className="info">
+            {inProject && <span>{project.name}</span>}
+            {!!task.tags?.length && <span>{hashTags(task.tags)}</span>}
+          </small>
+        )}
+      </button>
+      {aside}
+      <span className="atur-cepat">
+        {done ? (
+          <span className="kind">{showFinished && task.completedAt ? dayMonth(task.completedAt) : 'Selesai'}</span>
+        ) : (
+          <>
+            <PriorityButton value={task.priority} name={task.title} onPick={onPriority} />
+            <DateChip value={task} name={task.title} today={today} project={project} showDate={showDate} onSave={onDate} />
+          </>
+        )}
       </span>
-      {onEdit && (
-        <span className="acts">
-          <button type="button" className="icon-btn" onClick={onEdit} aria-label={`Ubah ${task.title}`}>
-            <Pencil className="ic" aria-hidden />
-          </button>
-          <button type="button" className="icon-btn" onClick={onDelete} aria-label={`Hapus ${task.title}`}>
-            <Trash2 className="ic" aria-hidden />
-          </button>
-        </span>
-      )}
-      {aside ?? (done ? !onEdit && <span className="kind">Selesai</span> : <TaskKind task={task} today={today} />)}
     </li>
+  );
+}
+
+export function DeleteButton({ name, onDelete }: { name: string; onDelete: () => void }) {
+  return (
+    <button type="button" className="icon-btn buang" onClick={onDelete} aria-label={`Hapus ${name}`} title="Hapus">
+      <Trash2 className="ic" aria-hidden />
+    </button>
   );
 }
 
