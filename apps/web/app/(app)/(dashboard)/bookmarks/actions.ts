@@ -5,7 +5,7 @@ import type { Bookmark } from '@repo/types';
 import { createClient } from '@/lib/supabase/server';
 import { requireUserId } from '@/lib/auth';
 import { toBookmarkRow } from '@/lib/mappers';
-import { saveOwned } from '@/lib/save-owned';
+import { isUuid, saveOwned } from '@/lib/save-owned';
 import { firstError, tagList, text } from '@/lib/validate';
 import { isHttpUrl } from '@/lib/push-endpoint';
 
@@ -53,6 +53,26 @@ export async function toggleBookmark(bookmark: Bookmark): Promise<{ ok: boolean;
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'Gagal memperbarui bookmark.' };
+  }
+}
+
+/** Pindahkan banyak bookmark sekaligus: mengganti nama kategori, dan membatalkannya. */
+export async function moveBookmarks(ids: string[], category: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const invalid = text('Kategori', category, 40, true);
+    if (invalid) return { ok: false, error: invalid };
+    if (!Array.isArray(ids) || ids.length > 5000 || !ids.every(isUuid)) return { ok: false, error: 'Bookmark tidak dikenal.' };
+    const userId = await requireUser();
+    const supabase = await createClient();
+    // Bertahap: daftar id ikut di alamat permintaannya, yang panjangnya terbatas.
+    for (let i = 0; i < ids.length; i += 100) {
+      const { error } = await supabase.from('bookmarks').update({ category: category.trim() }).in('id', ids.slice(i, i + 100)).eq('user_id', userId);
+      if (error) return { ok: false, error: error.message };
+    }
+    refresh();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : 'Gagal mengganti kategori.' };
   }
 }
 

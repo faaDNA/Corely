@@ -1,20 +1,5 @@
-import { z } from 'zod';
-import { isHttpUrl } from '@/lib/push-endpoint';
-
-export const bookmarkSchema = z.object({
-  title: z.string().trim().min(1, 'Judul wajib diisi.').max(120, 'Maksimal 120 karakter.'),
-  url: z.string().trim().refine((v) => URL.canParse(v) && isHttpUrl(v), 'Alamat harus diawali http:// atau https://.'),
-  description: z.string().max(300, 'Maksimal 300 karakter.').optional(),
-  category: z.string().trim().min(1, 'Kategori wajib diisi.').max(40),
-  tags: z.string().optional(),
-});
-
-export type BookmarkFormValues = z.infer<typeof bookmarkSchema>;
-
-// Nilai disimpan di DB apa adanya (Inggris); tampilan lewat label.
-export const BOOKMARK_CATEGORIES = ['Programming', 'Learning', 'Tools', 'Design', 'News', 'Personal', 'Other'] as const;
-
-export const BOOKMARK_CATEGORY_LABELS: Record<string, string> = {
+// Nilai disimpan di DB apa adanya (Inggris); tampilan lewat label. Yang buatan sendiri tersimpan seperti diketik.
+const LABELS: Record<string, string> = {
   Programming: 'Pemrograman',
   Learning: 'Belajar',
   Tools: 'Alat',
@@ -23,15 +8,15 @@ export const BOOKMARK_CATEGORY_LABELS: Record<string, string> = {
   Personal: 'Pribadi',
   Other: 'Lainnya',
 };
+export const BOOKMARK_CATEGORIES = Object.keys(LABELS);
 
-// Kategori lama/kustom → tampil apa adanya.
-export const bookmarkCategoryLabel = (c: string) => BOOKMARK_CATEGORY_LABELS[c] ?? c;
+export const bookmarkCategoryLabel = (c: string) => LABELS[c] ?? c;
 
-/** "https://www.contoh.com/a" → "contoh.com". Alamat lama yang rusak tampil apa adanya. */
-export function siteHost(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '');
-  } catch {
-    return url;
-  }
+/** Kebalikannya: yang diketik atau dipilih jadi nilai yang disimpan. */
+export const categoryFromLabel = (label: string) => BOOKMARK_CATEGORIES.find((c) => LABELS[c].toLowerCase() === label.trim().toLowerCase()) ?? label.trim();
+
+/** Urutan rak: bawaan dulu, lalu buatan sendiri menurut abjad, "Lainnya" paling akhir. */
+export function byCategory(a: string, b: string): number {
+  const order = (c: string) => (BOOKMARK_CATEGORIES.includes(c) ? BOOKMARK_CATEGORIES.indexOf(c) : BOOKMARK_CATEGORIES.length - 1.5);
+  return order(a) - order(b) || a.localeCompare(b);
 }
