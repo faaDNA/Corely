@@ -4,8 +4,9 @@ import { getUser } from '@/lib/auth';
 import { getBookmarks, getNotes, getProjects, getTasks } from '@/lib/mappers';
 import { deriveProjectStatus } from '@/lib/project-status';
 import { PROJECT_STATUS_LABELS } from '@/components/projects/project-schema';
-import { siteHost } from '@/components/bookmarks/bookmark-schema';
-import { noteCategoryLabel } from '@/components/notes/note-schema';
+import { siteHost } from '@/lib/link';
+import { hashTags } from '@/lib/tags';
+import { countedTasks } from '@/lib/task-retention';
 
 export interface SearchItem {
   id: string;
@@ -19,12 +20,13 @@ export interface SearchItem {
 export async function fetchSearchItems(): Promise<SearchItem[]> {
   const user = await getUser();
   if (!user) return [];
-  const [projects, notes, bookmarks, tasks] = await Promise.all([
+  const [projects, notes, bookmarks, all] = await Promise.all([
     getProjects(user.id),
     getNotes(user.id),
     getBookmarks(user.id),
-    getTasks(user.id, { activeOnly: true }),
+    getTasks(user.id),
   ]);
+  const tasks = countedTasks(all);
   const items: SearchItem[] = [];
   for (const p of projects) {
     items.push({
@@ -40,7 +42,7 @@ export async function fetchSearchItems(): Promise<SearchItem[]> {
     items.push({
       id: `n-${n.id}`,
       label: n.title,
-      sub: noteCategoryLabel(n.category),
+      sub: hashTags(n.tags),
       group: 'Catatan',
       href: `/notes?id=${n.id}`,
       icon: 'note',

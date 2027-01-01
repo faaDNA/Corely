@@ -2,6 +2,8 @@ import type { Project, Task, Note, Habit, Bookmark } from '@repo/types';
 import { createClient } from '@/lib/supabase/server';
 import { isoWIB, wibNow } from '@/lib/day';
 import { deriveProjectStatus } from '@/lib/project-status';
+import { noteTags } from '@/lib/note-tags';
+import type { TagKind } from '@/lib/tags';
 
 // DB snake_case → app camelCase
 
@@ -61,7 +63,8 @@ export function projectFromRow(row: {
     onHold: row.on_hold || undefined,
     archived: row.archived || undefined,
     deadline: row.deadline ?? undefined,
-    technologies: row.technologies ?? undefined,
+    // Kolomnya masih bernama technologies dari sebelum jadi tag bebas.
+    tags: row.technologies ?? undefined,
     repoUrl: row.repo_url ?? undefined,
     deployUrl: row.deploy_url ?? undefined,
   };
@@ -95,7 +98,7 @@ export function toProjectRow(userId: string, p: Project) {
     on_hold: !!p.onHold,
     archived: !!p.archived,
     deadline: p.deadline ?? null,
-    technologies: p.technologies ?? null,
+    technologies: p.tags ?? null,
     repo_url: p.repoUrl ?? null,
     deploy_url: p.deployUrl ?? null,
   };
@@ -106,7 +109,8 @@ export function toNoteRow(userId: string, n: Note) {
     user_id: userId,
     title: n.title,
     content: n.content,
-    category: n.category,
+    // Kategori sudah jadi tag (lihat lib/note-tags.ts). Kolomnya wajib terisi, jadi diberi nilai netral.
+    category: 'Other',
     tags: n.tags ?? null,
     pinned: !!n.pinned,
     archived: !!n.archived,
@@ -136,9 +140,9 @@ function rows<T>({ data, error }: { data: T[] | null; error: { message: string }
 const TASK_COLUMNS = 'id, title, description, status, priority, due_date, due_time, date_mode, due_inherited, project_id, tags, completed_at, created_at, deleted_at';
 
 /**
- * `activeOnly`: tanpa tugas di Tong Sampah — untuk Tugas/Kalender/Proyek/Pencarian yang memang
- * membuangnya di client (payload lebih kecil, index tasks_user_active_idx). Dashboard & Analitik
- * pakai versi lengkap: COMPLETED yang dihapus tetap dihitung sampai purge (aturan domain).
+ * `activeOnly`: tanpa tugas di Tong Sampah — untuk Kalender yang memang tidak memerlukannya (payload lebih
+ * kecil, index tasks_user_active_idx). Selain itu versi lengkap: COMPLETED yang dihapus tetap dihitung sampai
+ * purge (aturan domain), lewat `countedTasks` di lib/task-retention.ts.
  */
 export async function getTasks(userId: string, opts: { activeOnly?: boolean } = {}): Promise<Task[]> {
   const supabase = await createClient();
@@ -181,12 +185,28 @@ export async function getNotes(userId: string): Promise<Note[]> {
     id: r.id as string,
     title: r.title as string,
     content: (r.content as string) ?? '',
-    category: r.category as string,
-    tags: (r.tags as string[] | null) ?? undefined,
+    tags: noteTags(r.category as string, r.tags as string[] | null),
     pinned: (r.pinned as boolean) || undefined,
     archived: (r.archived as boolean) || undefined,
     updatedAt: r.updated_at ? isoWIB(new Date(r.updated_at as string)) : '',
   }));
+}
+
+/** Tag yang pernah dipakai akun ini, per jenis. Hanya kolom tagnya yang diambil. */
+export async function getUsedTags(userId: string): Promise<Record<TagKind, string[][]>> {
+  const supabase = await createClient();
+  const [tasks, projects, notes, bookmarks] = await Promise.all([
+    supabase.from('tasks').select('tags').eq('user_id', userId).is('deleted_at', null),
+    supabase.from('projects').select('technologies').eq('user_id', userId),
+    supabase.from('notes').select('category, tags').eq('user_id', userId),
+    supabase.from('bookmarks').select('tags').eq('user_id', userId),
+  ]);
+  return {
+    tasks: rows(tasks).map((r) => (r.tags as string[] | null) ?? []),
+    projects: rows(projects).map((r) => (r.technologies as string[] | null) ?? []),
+    notes: rows(notes).map((r) => noteTags(r.category as string, r.tags as string[] | null) ?? []),
+    bookmarks: rows(bookmarks).map((r) => (r.tags as string[] | null) ?? []),
+  };
 }
 
 /** Habit + streak dihitung dari habit_logs (bukan kolom). */
@@ -248,15 +268,15 @@ export async function getNavCounts(userId: string): Promise<NavCounts | null> {
     const supabase = await createClient();
     const count = (table: 'notes' | 'bookmarks') => supabase.from(table).select('id', { count: 'exact', head: true }).eq('user_id', userId);
     const [taskRes, projectRes, notes, bookmarks] = await Promise.all([
-      supabase.from('tasks').select('status, project_id').eq('user_id', userId).is('deleted_at', null),
+      supabase.from('tasks').select('status, project_id, deleted_at').eq('user_id', userId),
       supabase.from('projects').select('id, on_hold, archived').eq('user_id', userId),
       count('notes').eq('archived', false),
       count('bookmarks'),
     ]);
-    const tasks = rows(taskRes).map((t) => ({ status: t.status, projectId: t.project_id }) as Task);
+    const tasks = rows(taskRes).map((t) => ({ status: t.status, projectId: t.project_id, deletedAt: t.deleted_at }) as Task);
     const projects = rows(projectRes).map((p) => ({ id: p.id, onHold: p.on_hold, archived: p.archived }) as Project);
     return {
-      tasks: tasks.filter((t) => t.status === 'TODO').length,
+      tasks: tasks.filter((t) => t.status === 'TODO' && !t.deletedAt).length,
       projects: projects.filter((p) => deriveProjectStatus(p, tasks) === 'IN_PROGRESS').length,
       notes: notes.count ?? 0,
       bookmarks: bookmarks.count ?? 0,

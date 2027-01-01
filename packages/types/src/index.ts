@@ -43,7 +43,7 @@ export interface Project {
   onHold?: boolean;
   archived?: boolean;
   deadline?: string;
-  technologies?: string[];
+  tags?: string[];
   repoUrl?: string;
   deployUrl?: string;
 }
@@ -52,7 +52,6 @@ export interface Note {
   id: string;
   title: string;
   content: string;
-  category: string;
   tags?: string[];
   pinned?: boolean;
   archived?: boolean;
