@@ -71,14 +71,29 @@ const Controls = ({ sizes }: { sizes: number[] }) => (
   </div>
 );
 
+/** Kotak "Tambah ..." */
+const Add = ({ tone }: { tone?: string }) => (
+  <div className="tempat-baru">
+    <span className="tambah" style={tone ? { background: tone } : undefined}>
+      <Bone w="28px" h={28} style={round} />
+      <Bone w="110px" />
+    </span>
+  </div>
+);
+
 export const DashboardSkeleton = () => (
   <Frame label="dashboard">
     <div className="split">
-      <div className="lembar">
-        <Day rows={2} />
-        <Day rows={3} from={2} />
-        <Day rows={1} from={4} />
-        <Day rows={2} from={1} />
+      <div className="tumpuk">
+        <div className="lembar">
+          <Add tone="var(--paper-2)" />
+          <Day rows={3} />
+          <Day rows={2} from={2} />
+          <Day rows={1} from={4} />
+        </div>
+        <Block tone="pucat">
+          <Lines n={3} />
+        </Block>
       </div>
       <div className="tumpuk">
         <Block tone="biru">
@@ -109,14 +124,17 @@ export const TasksSkeleton = () => (
     <div className="split">
       <div>
         <Controls sizes={[210, 180, 150]} />
-        <div className="lembar">
-          <div className="kepala">
-            <Bone w="150px" h={18} />
+        <div className="tumpuk">
+          <Add />
+          <div className="lembar">
+            <div className="kepala">
+              <Bone w="150px" h={18} />
+            </div>
+            <Day rows={3} />
+            <Day rows={2} from={3} />
+            <Day rows={2} from={1} />
+            <Day rows={1} from={5} />
           </div>
-          <Day rows={3} />
-          <Day rows={2} from={3} />
-          <Day rows={2} from={1} />
-          <Day rows={1} from={5} />
         </div>
       </div>
       <div className="tumpuk depan">
@@ -134,24 +152,27 @@ export const TasksSkeleton = () => (
 export const ProjectsSkeleton = () => (
   <Frame label="proyek">
     <Controls sizes={[420, 200]} />
-    <div className="papan-proyek n3">
-      {times(3, (i) => {
-        const rows = i === 1 ? 2 : 1;
-        return (
-          <div key={i} className={i ? 'blok ungu proyek' : 'blok ungu proyek utama'}>
+    <div className="tumpuk">
+      <Add />
+      <div className="papan-proyek">
+        {times(6, (i) => (
+          <div key={i} className="blok ungu proyek">
             <Bone w="56%" h={22} />
             <Bone w="82%" />
-            <Bone w="110px" h={i ? 26 : 44} />
-            <div className="petak" style={{ '--r': rows } as CSSProperties}>
-              {times(rows * 14, (j) => (
-                <i key={j} />
-              ))}
+            <Bone w="110px" h={28} />
+            <div className="maju">
+              <div className="petak" style={{ '--r': 1 } as CSSProperties}>
+                {times(10, (j) => (
+                  <i key={j} />
+                ))}
+              </div>
+              <Bone w="40%" h={12} />
             </div>
-            <Bone w="40%" h={12} />
-            {i === 0 && <Lines n={3} />}
+            <div className="rows" style={{ height: 116 }} />
+            <div className="bawah" />
           </div>
-        );
-      })}
+        ))}
+      </div>
     </div>
   </Frame>
 );
@@ -176,13 +197,16 @@ export const ProjectSkeleton = () => (
         <Bone w="100px" style={{ marginTop: 10 }} />
       </div>
     </section>
-    <div className="lembar">
-      <div className="kepala">
-        <Bone w="150px" h={18} />
+    <div className="tumpuk">
+      <Add />
+      <div className="lembar">
+        <div className="kepala">
+          <Bone w="150px" h={18} />
+        </div>
+        <Day rows={2} />
+        <Day rows={1} from={3} />
+        <Day rows={2} from={1} />
       </div>
-      <Day rows={2} />
-      <Day rows={1} from={3} />
-      <Day rows={2} from={1} />
     </div>
   </Frame>
 );
@@ -222,6 +246,7 @@ export const NotesSkeleton = () => (
     <div className="buku">
       <div className="rak">
         <Controls sizes={[150]} />
+        <Add />
         {times(5, (i) => (
           <div key={i} className="tulang-kartu">
             <Bone w={`${width(i)}%`} h={16} />
@@ -248,43 +273,49 @@ export const NotesSkeleton = () => (
 export const BookmarksSkeleton = () => (
   <Frame label="bookmark">
     <Controls sizes={[190, 200, 160]} />
-    <div className="lemari">
-      {[3, 2, 3].map((n, k) => (
-        <section key={k} className="blok pucat">
-          <Bone w="110px" h={18} />
-          <ul className="lines">
-            {times(n, (i) => (
-              <li key={i}>
-                <Bone w="40px" h={40} style={{ borderRadius: 12, flex: 'none' }} />
-                <Bone w={`${width(i)}%`} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+    <div className="tumpuk">
+      <Add />
+      <div className="lemari" style={{ '--n': 3 } as CSSProperties}>
+        {[3, 2, 3].map((n, k) => (
+          <section key={k} className="blok pucat">
+            <Bone w="110px" h={18} />
+            <ul className="lines">
+              {times(n, (i) => (
+                <li key={i}>
+                  <Bone w="40px" h={40} style={{ borderRadius: 12, flex: 'none' }} />
+                  <Bone w={`${width(i)}%`} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
     </div>
   </Frame>
 );
 
 export const HabitsSkeleton = () => (
   <Frame label="kebiasaan">
-    <div className="tombol-hari rapat">
-      {times(6, (i) => (
-        <div key={i} className="tombol-tulang">
-          <Bone w={`${width(i)}%`} h={16} />
-          <Bone w="52px" h={52} style={{ ...round, flex: 'none' }} />
-        </div>
-      ))}
+    <div className="tumpuk">
+      <Add />
+      <div className="tombol-hari rapat">
+        {times(6, (i) => (
+          <div key={i} className="tombol-tulang">
+            <Bone w={`${width(i)}%`} h={16} />
+            <Bone w="52px" h={52} style={{ ...round, flex: 'none' }} />
+          </div>
+        ))}
+      </div>
+      <section className="lembar">
+        <Bone w="90px" h={18} />
+        {times(6, (i) => (
+          <div key={i} className="baris-tulang">
+            <Bone w={`${width(i) * 1.6}px`} />
+            <Bone w="62%" h={22} />
+          </div>
+        ))}
+      </section>
     </div>
-    <section className="lembar">
-      <Bone w="90px" h={18} />
-      {times(6, (i) => (
-        <div key={i} className="baris-tulang">
-          <Bone w={`${width(i) * 1.6}px`} />
-          <Bone w="62%" h={22} />
-        </div>
-      ))}
-    </section>
   </Frame>
 );
 

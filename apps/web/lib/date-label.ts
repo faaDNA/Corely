@@ -48,3 +48,30 @@ export const daysUntil = (iso: string, today: string) => dayNumber(iso) - dayNum
 export const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 /** Hari Senin di minggu yang memuat tanggal ini. */
 export const mondayOf = (iso: string) => addDays(iso, -((parts(iso).weekday + 6) % 7));
+
+/** Tanggal yang sama sekian bulan lagi. 31 Jan + 1 bulan = 28 Feb, bukan awal Maret. */
+function addMonths(iso: string, n: number): string {
+  const { y, m, d } = parts(iso);
+  const last = new Date(Date.UTC(y, m + n, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 + n, Math.min(d, last))).toISOString().slice(0, 10);
+}
+
+/** Pilihan cepat di jendela tanggal. Tenggat proyek jaraknya lebih jauh daripada tugas. */
+export function quickDates(today: string, forProject?: boolean): [label: string, iso: string][] {
+  if (forProject) {
+    return [
+      ['1 minggu', addDays(today, 7)],
+      ['2 minggu', addDays(today, 14)],
+      ['1 bulan', addMonths(today, 1)],
+      ['3 bulan', addMonths(today, 3)],
+    ];
+  }
+  const monday = mondayOf(today);
+  const saturday = addDays(monday, 5);
+  return [
+    ['Hari ini', today],
+    ['Besok', addDays(today, 1)],
+    ['Akhir pekan', saturday > today ? saturday : addDays(saturday, 7)],
+    ['Senin depan', addDays(monday, 7)],
+  ];
+}
