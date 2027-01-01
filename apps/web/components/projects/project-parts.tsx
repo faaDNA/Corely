@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
-import type { Project, Task } from '@repo/types';
-import { dayMonth, daysUntil, shortDate } from '@/lib/date-label';
+import Link from 'next/link';
+import type { Project } from '@repo/types';
+import { daysUntil, shortDate } from '@/lib/date-label';
 
 /** Satu petak satu tugas, 16 per baris. Di atas 64 tugas petaknya terlalu kecil, jadi satu batang utuh. */
 export function ProgressCells({ done, total }: { done: number; total: number }) {
@@ -38,13 +39,24 @@ export function TimeLeft({ project, today }: { project: Project; today: string }
   );
 }
 
-/** Keterangan kanan untuk tugas di kartu proyek: kotak warna dan tanggal pendek. */
-export function CardDate({ task }: { task: Task }) {
+/** Batas proyek di daftar bertanggal. Dengan `href`: nama proyeknya, bisa dibuka. */
+export function DeadlineLine({ project, today, href }: { project: Project; today: string; href?: string }) {
+  const late = project.deadline! < today;
   return (
-    <span className="kind">
-      <i className={`sq ${task.dateMode ?? 'deadline'}`} />
-      {dayMonth(task.dueDate!)}
-    </span>
+    <li className="row">
+      <span />
+      {href ? (
+        <Link className="title" href={href}>
+          {project.name}
+        </Link>
+      ) : (
+        <span className="title">Batas proyek</span>
+      )}
+      <span className={late ? 'kind late-text' : 'kind'}>
+        {!late && <i className="sq project" />}
+        {href && !late ? 'Batas proyek' : timeLeft(project, today)}
+      </span>
+    </li>
   );
 }
 

@@ -1,20 +1,24 @@
 import type { Project, ProjectStatus, Task } from '@repo/types';
 
-/** Task murni aktif — sampah (deletedAt) dikeluarkan, overdue tetap dihitung sampai user hapus manual. */
-function effective(tasks: Task[]): Task[] {
-  return tasks.filter((t) => !t.deletedAt);
+/**
+ * Hitungan tugas satu proyek. Yang sudah selesai lalu dihapus tetap dihitung (sampai purge), supaya kemajuannya tidak
+ * mundur saat daftar dirapikan. Yang belum selesai lalu dihapus dianggap batal. Terlambat tetap dihitung.
+ */
+export function projectCount(projectId: string, tasks: Task[]): { done: number; total: number } {
+  const own = tasks.filter((t) => t.projectId === projectId && (!t.deletedAt || t.status === 'COMPLETED'));
+  return { done: own.filter((t) => t.status === 'COMPLETED').length, total: own.length };
 }
 
-/** Progress nyata: selesai/total dari tugas terkait. 0 tugas = 0%. Sampah tidak dihitung. */
+/** Kemajuan dalam persen. Belum ada tugas = 0. */
 export function projectProgress(p: Project, tasks: Task[]): number {
-  const related = effective(tasks).filter((t) => t.projectId === p.id);
-  if (related.length === 0) return 0;
-  return Math.round((related.filter((t) => t.status === 'COMPLETED').length / related.length) * 100);
+  const { done, total } = projectCount(p.id, tasks);
+  return total ? Math.round((done / total) * 100) : 0;
 }
 
 /** Status diturunkan otomatis. User hanya menyentuh onHold / archived. */
 export function deriveProjectStatus(p: Project, tasks: Task[]): ProjectStatus {
   if (p.archived) return 'ARCHIVED';
   if (p.onHold) return 'ON_HOLD';
-  return projectProgress(p, tasks) >= 100 ? 'COMPLETED' : 'IN_PROGRESS';
+  const { done, total } = projectCount(p.id, tasks);
+  return total > 0 && done === total ? 'COMPLETED' : 'IN_PROGRESS';
 }

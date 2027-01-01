@@ -1,59 +1,70 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect } from 'react';
 import Link from 'next/link';
-import { ChevronRight, Plus } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { ChevronRight, CirclePause, CirclePlay } from 'lucide-react';
 import type { Project, Task } from '@repo/types';
+import { useOnePanel } from '@/components/detail-panel';
 import { PageHead } from '@/components/page-head';
-import { ProjectFormModal } from '@/components/projects/project-form-modal';
-import { ProgressCells, ProjectLinks, timeLeft } from '@/components/projects/project-parts';
+import { DeadlineLine, ProgressCells, ProjectLinks, timeLeft } from '@/components/projects/project-parts';
 import { PROJECT_STATUS_LABELS } from '@/components/projects/project-schema';
-import { TaskFormModal, taskFromForm } from '@/components/tasks/task-form-modal';
-import { DayGroup, TaskLine } from '@/components/tasks/task-line';
-import { useTasks } from '@/components/tasks/use-tasks';
+import { useProjects } from '@/components/projects/use-projects';
+import { DayGroup } from '@/components/tasks/task-line';
+import { useTaskBoard } from '@/components/tasks/use-task-board';
 import { toast } from '@/components/toast';
-import { attempt } from '@/lib/attempt';
 import { monthYear, shortDate } from '@/lib/date-label';
-import { deriveProjectStatus } from '@/lib/project-status';
-import { byDue, groupBy } from '@/lib/task-sort';
-import { saveProject } from '../actions';
+import { deriveProjectStatus, projectCount } from '@/lib/project-status';
+import { hashTags } from '@/lib/tags';
+import { byDue, byNewest, groupBy } from '@/lib/task-sort';
 
 export default function ProjectDetailClient({
-  project,
-  projects,
+  project: initial,
+  projects: all,
   tasks: initialTasks,
   today,
+  write,
 }: {
   project: Project;
   projects: Project[];
   tasks: Task[];
   today: string;
+  /** Kotak tugasnya langsung terbuka. 'new' = proyeknya baru saja dibuat. */
+  write?: 'new' | 'first';
 }) {
-  const { tasks: all, toggle, save, remove } = useTasks(initialTasks);
-  const [modal, setModal] = useState<{ open: boolean; initial?: Task | null }>({ open: false });
-  const [editing, setEditing] = useState(false);
+  const router = useRouter();
+  const { projects, panel, openId, open, toggleFlag } = useProjects(all, today, {
+    top: (p) => (
+      <button type="button" className="btn polos" onClick={() => toggleFlag(p.id, 'onHold')}>
+        {p.onHold ? <CirclePlay className="ic" aria-hidden /> : <CirclePause className="ic" aria-hidden />}
+        {p.onHold ? 'Lanjutkan proyek' : 'Jeda proyek'}
+      </button>
+    ),
+    // Pindah dulu, supaya halamannya tidak sempat berubah jadi "tidak ditemukan".
+    beforeDelete: () => router.push('/projects'),
+  });
+  const project = projects.find((p) => p.id === initial.id) ?? initial;
+  const board = useTaskBoard(initialTasks, projects, today);
+  useOnePanel({ openId, open }, board);
+  const line = (t: Task) => board.row(t, { showFinished: true, aside: 'delete' });
+
+  useEffect(() => {
+    if (!write) return;
+    // Dibersihkan dari alamat: muat ulang atau kembali tidak mengulang sapaannya.
+    window.history.replaceState(null, '', `/projects/${initial.id}`);
+    if (write === 'new') toast('Proyek dibuat.', 'success', { action: { label: 'Atur', onClick: () => open(initial.id) } });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Tugas yang baru dipindah ke proyek lain langsung hilang dari sini.
-  const tasks = all.filter((t) => t.projectId === project.id);
-  const open = tasks.filter((t) => t.status === 'TODO').sort(byDue);
-  const done = tasks.filter((t) => t.status === 'COMPLETED').sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''));
-  const status = deriveProjectStatus(project, tasks);
+  const own = board.tasks.filter((t) => t.projectId === project.id);
+  const active = own.filter(board.isActive).sort(byDue);
+  const finished = own.filter((t) => !board.isActive(t)).sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''));
+  const { done, total } = projectCount(project.id, board.counted);
+  const status = deriveProjectStatus(project, board.counted);
 
-  const byDay = new Map(groupBy(open.filter((t) => t.dueDate), (t) => t.dueDate!));
-  const undated = open.filter((t) => !t.dueDate);
-  const days = [...new Set([...byDay.keys(), ...(project.deadline && tasks.length ? [project.deadline] : [])])].sort();
-
-  const line = (t: Task) => (
-    <TaskLine
-      key={t.id}
-      task={t}
-      today={today}
-      aside={t.status === 'COMPLETED' && t.completedAt ? <span className="kind">{shortDate(t.completedAt)}</span> : undefined}
-      onToggle={() => toggle(t)}
-      onEdit={() => setModal({ open: true, initial: t })}
-      onDelete={() => remove(t)}
-    />
-  );
+  const byDay = new Map(groupBy(active.filter((t) => t.dueDate), (t) => t.dueDate!));
+  const undated = active.filter((t) => !t.dueDate).sort(byNewest);
+  const days = [...new Set([...byDay.keys(), ...(project.deadline ? [project.deadline] : [])])].sort();
 
   return (
     <>
@@ -66,24 +77,18 @@ export default function ProjectDetailClient({
           </Link>
         }
         tools={
-          <>
-            <button type="button" className="btn polos" onClick={() => setEditing(true)}>
-              Ubah proyek
-            </button>
-            <button type="button" className="btn primary" onClick={() => setModal({ open: true })}>
-              <Plus className="ic" aria-hidden />
-              Tugas baru
-            </button>
-          </>
+          <button type="button" className="btn polos" data-buka={project.id} onClick={() => open(project.id)}>
+            Ubah proyek
+          </button>
         }
       />
       <main className="wrap page">
         <section className="blok ungu ringkas" aria-label="Ringkasan proyek">
           <div>
             <p>
-              <b className="angka">{tasks.length ? `${done.length} dari ${tasks.length} selesai` : 'Belum ada tugas'}</b>
+              <b className="angka">{total ? `${done} dari ${total} selesai` : 'Belum ada tugas'}</b>
             </p>
-            <ProgressCells done={done.length} total={tasks.length} />
+            <ProgressCells done={done} total={total} />
           </div>
           <div>
             <b className="angka kecil">{timeLeft(project, today)}</b>
@@ -92,10 +97,10 @@ export default function ProjectDetailClient({
           <dl>
             <dt>Status</dt>
             <dd>{PROJECT_STATUS_LABELS[status]}</dd>
-            {!!project.technologies?.length && (
+            {!!project.tags?.length && (
               <>
-                <dt>Teknologi</dt>
-                <dd>{project.technologies.join(', ')}</dd>
+                <dt>Tag</dt>
+                <dd>{hashTags(project.tags)}</dd>
               </>
             )}
             {(project.repoUrl || project.deployUrl) && (
@@ -110,82 +115,45 @@ export default function ProjectDetailClient({
         </section>
 
         <div className="tumpuk">
-          {tasks.length === 0 && (
-            <div className="lembar kosong">
-              <b>Belum ada tugas</b>
-              Tambahkan tugas supaya kemajuan proyek mulai terhitung.
-              <div className="saran">
-                <button type="button" className="btn polos" onClick={() => setModal({ open: true })}>
-                  Tambah tugas
-                </button>
-              </div>
-            </div>
-          )}
+          {board.adder({ project, startOpen: !!write })}
           {groupBy(days, monthYear).map(([month, list]) => (
             <section key={month} className="lembar">
               <h2 className="kepala">{month}</h2>
               {list.map((iso) => (
                 <DayGroup key={iso} iso={iso} today={today}>
                   {byDay.get(iso)?.map(line)}
-                  {iso === project.deadline && (
-                    <li className="row">
-                      <span />
-                      <span className="title">Batas proyek</span>
-                      <span className={iso < today ? 'kind late-text' : 'kind'}>
-                        {iso >= today && <i className="sq project" />}
-                        {timeLeft(project, today)}
-                      </span>
-                    </li>
-                  )}
+                  {iso === project.deadline && <DeadlineLine project={project} today={today} />}
                 </DayGroup>
               ))}
             </section>
           ))}
           {undated.length > 0 && (
             <section className="blok pucat">
-              <h2 className="kepala">Tanpa tanggal</h2>
+              <h2 className="kepala">
+                Tanpa tanggal<span className="small muted num">{undated.length}</span>
+              </h2>
               <ul className="rows">{undated.map(line)}</ul>
             </section>
           )}
+          {!total && !project.deadline && (
+            <div className="lembar kosong">
+              <b>Proyeknya sudah jadi</b>
+              Tulis tugas pertamanya di atas. Tenggat dan yang lain bisa diatur kapan saja lewat Ubah proyek.
+            </div>
+          )}
         </div>
-        {done.length > 0 && (
+        {finished.length > 0 && (
           <details className="blok hijau selesai">
             <summary>
               <ChevronRight className="ic" aria-hidden />
-              Selesai ({done.length})
+              Selesai ({finished.length})
             </summary>
-            <ul className="rows">{done.map(line)}</ul>
+            <ul className="rows">{finished.map(line)}</ul>
           </details>
         )}
       </main>
-
-      <TaskFormModal
-        open={modal.open}
-        initial={modal.initial}
-        defaultProjectId={project.id}
-        projects={projects}
-        onClose={() => setModal({ open: false })}
-        onSubmit={async (values) => {
-          const task = taskFromForm(values, modal.initial);
-          const failed = await save(task);
-          if (failed) return failed;
-          setModal({ open: false });
-          const target = projects.find((p) => p.id === task.projectId)?.name;
-          if (task.projectId === project.id) toast(modal.initial ? 'Tugas diperbarui.' : 'Tugas ditambahkan.');
-          else toast(target ? `Tugas dipindah ke ${target}.` : 'Tugas dikeluarkan dari proyek ini.');
-        }}
-      />
-      <ProjectFormModal
-        open={editing}
-        initial={project}
-        onClose={() => setEditing(false)}
-        onSubmit={async (p) => {
-          const res = await attempt(saveProject(p));
-          if (!res.ok) return res.error ?? 'Gagal menyimpan proyek.';
-          setEditing(false);
-          toast('Proyek diperbarui.');
-        }}
-      />
+      {panel}
+      {board.panel}
     </>
   );
 }

@@ -28,7 +28,7 @@ export async function saveProject(project: Project): Promise<{ ok: boolean; erro
       text('Nama', project.name, 120, true),
       text('Deskripsi', project.description, 500),
       isoDate('Tenggat', project.deadline),
-      tagList('Teknologi', project.technologies),
+      tagList('Tag', project.tags),
     );
     if (invalid) return { ok: false, error: invalid };
     const userId = await requireUser();
