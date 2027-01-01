@@ -21,7 +21,6 @@ export async function saveNote(note: Note): Promise<{ ok: boolean; error?: strin
     const invalid = firstError(
       text('Judul', note.title, 120, true),
       text('Isi catatan', note.content, 50_000),
-      text('Kategori', note.category, 40, true),
       tagList('Tag', note.tags),
     );
     if (invalid) return { ok: false, error: invalid };
