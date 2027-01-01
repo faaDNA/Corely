@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { requireUserId } from '@/lib/auth';
 import { isoWIB } from '@/lib/day';
+import { text } from '@/lib/validate';
 
 // Satu sumber: lib/auth (getClaims, tanpa round trip Auth bila JWT asimetrik).
 const requireUser = requireUserId;
@@ -15,8 +16,8 @@ function refresh() {
 
 export async function addHabit(name: string): Promise<{ ok: boolean; error?: string }> {
   try {
-    if (!name.trim()) return { ok: false, error: 'Nama kebiasaan wajib diisi.' };
-    if (name.length > 80) return { ok: false, error: 'Nama kebiasaan maksimal 80 karakter.' };
+    const invalid = text('Nama kebiasaan', name, 80, true);
+    if (invalid) return { ok: false, error: invalid };
     const userId = await requireUser();
     const supabase = await createClient();
     const { error } = await supabase.from('habits').insert({ user_id: userId, name: name.trim(), frequency: 'daily' });
@@ -25,6 +26,21 @@ export async function addHabit(name: string): Promise<{ ok: boolean; error?: str
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'Gagal menambah kebiasaan.' };
+  }
+}
+
+export async function renameHabit(habitId: string, name: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const invalid = text('Nama kebiasaan', name, 80, true);
+    if (invalid) return { ok: false, error: invalid };
+    const userId = await requireUser();
+    const supabase = await createClient();
+    const { error } = await supabase.from('habits').update({ name: name.trim() }).eq('id', habitId).eq('user_id', userId);
+    if (error) return { ok: false, error: error.message };
+    refresh();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : 'Gagal mengganti nama kebiasaan.' };
   }
 }
 
